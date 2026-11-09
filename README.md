@@ -1,0 +1,93 @@
+# CGMRNet v2
+
+Does pretreatment breast DCE-MRI predict pCR beyond receptor subtype and regimen? The study design, endpoints and every decision live in [protocol/PROTOCOL.md](protocol/PROTOCOL.md); why it differs from earlier plans is in [protocol/DECISIONS.md](protocol/DECISIONS.md). New to the project? Start with [docs/CGMRNet_v2_CONTEXT.md](docs/CGMRNet_v2_CONTEXT.md): status, data facts, code map and rules.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `cgmr/common.py` | paths (laptop and Kaggle), seeding, run locking (`config.json` with code and protocol hashes) |
+| `cgmr/metrics.py` | tie-aware AUC and AP; pooled trial × subtype stratified concordance (primary endpoint); stratified bootstrap |
+| `cgmr/data.py` | cohort table, fold table, split plans (`primary`, `loto`, `external`) |
+| `cgmr/b1_clinical.py` | B1 clinical logistic regression through the split plans |
+| `cgmr/mincrop.py` | BreastDCEDL MinCrop reader: `(Z, 256, 256)` arrays, spacing from metadata |
+| `cgmr/geometry.py` | mask → mesh in mm, QA, shape features, curvature, kinetic maps, surface profiles, Method 2 voxel inputs |
+| `cgmr/build_geometry.py` | runs the geometry pipeline over patients in parallel |
+| `cgmr/baselines.py` | B2 (B1 + log size), B3 (LASSO on B1 + radiomics), B7 (B1 + ICC-stable shape) through B1's nested scheme |
+| `cgmr/robustness.py` | ICC(3,1) of shape features between geometry settings; writes B7's `stable_features.json` |
+| `cgmr/build_radiomics.py` | IBSI radiomics with MIRP: 3 phases + 3 kinetic maps × tumour and 0–5 mm shell, 1 mm isotropic |
+| `cgmr/gates.py` | gates 1 and 2 from inner-validation predictions only |
+| `cgmr/build_crops.py` | B5/B6 inputs: 3 largest tumour slices as RGB 224², and a 64 mm cube at 1 mm |
+| `cgmr/b5_vit.py`, `cgmr/b6_resnet3d.py` | B5 (BreastDCEDL ViT-B/16, retrained) and B6 (3D ResNet-10), image only, in the shared loop |
+| `cgmr/build_bundle.py`, `kaggle/` | Kaggle input bundle (keys, derived tensors, code, protocol) and the GPU notebook |
+| `cgmr/fusion.py` | Method 1 frame: residual fusion over frozen B1, FiLM, gated attention, ranking loss, stratum batches, nested CV |
+| `cgmr/method2.py` | Method 2: fold-wise k-means habitats + 3D shells as MIL instances |
+| `cgmr/method4.py` | Method 4: DGCNN on surface kinetic profiles, joint rotation/reflection augmentation, 8-view inference |
+| `tests/` | metric, fold, synthetic-shape and training-frame tests (B1 pairing, ranking loss, batches, rotations) |
+
+## Run order (laptop)
+
+```bash
+.venv/Scripts/python.exe -m pytest -q -p no:warnings tests/
+```
+
+```bash
+.venv/Scripts/python.exe -m cgmr.data
+```
+
+```bash
+.venv/Scripts/python.exe -m cgmr.b1_clinical
+```
+
+```bash
+.venv/Scripts/python.exe -m cgmr.build_geometry --trials ispy1 --mask-source breastdcedl
+```
+
+```bash
+.venv/Scripts/python.exe -m cgmr.method2 --geometry C:/BDCL/outputs/geometry/<source>_default
+```
+
+Baselines, after geometry (default, plus the robustness settings run with `--robustness`) and radiomics:
+
+```bash
+.venv/Scripts/python.exe -m cgmr.build_geometry --robustness --setting erode1
+```
+
+```bash
+.venv/Scripts/python.exe -m cgmr.robustness --default C:/BDCL/outputs/geometry/<source>_default --perturbed C:/BDCL/outputs/geometry/<source>_erode1 C:/BDCL/outputs/geometry/<source>_dilate1
+```
+
+```bash
+.venv/Scripts/python.exe -m cgmr.build_radiomics --mask-source <source>
+```
+
+```bash
+.venv/Scripts/python.exe -m cgmr.baselines --model B7 --geometry C:/BDCL/outputs/geometry/<source>_default --stable C:/BDCL/outputs/robustness/<source>_default/stable_features.json
+```
+
+```bash
+.venv/Scripts/python.exe -m cgmr.gates --gate 1
+```
+
+GPU models (B5, B6, Method 4) run on Kaggle from a bundle; build it after the crops, and upload it only after the licence check:
+
+```bash
+.venv/Scripts/python.exe -m cgmr.build_crops --mask-source <source>
+```
+
+```bash
+.venv/Scripts/python.exe -m cgmr.build_bundle --geometry C:/BDCL/outputs/geometry/<source>_default --crops C:/BDCL/outputs/crops/<source> --bundle C:/BDCL/kaggle_bundle
+```
+
+Then run `kaggle/cgmrnet_v2_gpu.ipynb` with the bundle attached as `cgmrnet-v2-tensors` and unpack its `runs.zip` into `C:/BDCL/outputs`.
+
+Method 4 runs the same way (`python -m cgmr.method4 --geometry …`) on Kaggle's GPUs. Both write `inner_predictions.csv` (every config and inner run, with B1's paired prediction), `selection.json` and `predictions.csv` (outer-fold test predictions).
+
+Defaults: `--data-root C:/BDCL/data` (metadata, v1 audit, `extracted/`), `--output-dir C:/BDCL/outputs`. On Kaggle the defaults switch to `/kaggle/input/cgmrnet-v2-tensors` and `/kaggle/working`.
+
+## Notes
+
+- Mesh files (`.ply`) store coordinates in array order `(z, y, x)` mm, so axes look swapped in MeshLab; shapes are correct.
+- Until MAMA-MIA masks arrive, geometry runs on BreastDCEDL I-SPY masks to build and test the code only. Those outputs are not study data.
+- Training scripts print only epochs and timings. Outer-fold test predictions stay sealed, unsummarised, until gate 3 (protocol section 9).
+- Patient-level files never leave the laptop. Only derived tensors with integer keys go to a private Kaggle dataset (protocol section 8).

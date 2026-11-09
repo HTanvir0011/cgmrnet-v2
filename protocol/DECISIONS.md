@@ -1,0 +1,74 @@
+# CGMRNet v2 — decision log (2026-11-08)
+
+Final decisions on the supplemental Kaggle context file (`supplemental_context_kaggle_workflow.md`, copied next to this file) and on the earlier plan (`CGMRNet_v2_CONTEXT.md`). `PROTOCOL.md` carries the result.
+
+## Supplemental file
+
+| Item | Decision | Reason |
+|---|---|---|
+| Laptop for geometry, Kaggle 2 × T4 for training | **Accepted** | Free GPUs; the laptop's RTX 3050 4 GB also stays in use. Licence terms must be checked before uploading derived data. (T4s have 16 GB each, 32 GB in total.) |
+| Safeguard 1: α = 0 "cold-start trap", two-stage warm-up | **Modified** | At α = 0 the encoder gets no BCE gradient, but α itself does: (σ − y)·f_img ≠ 0, as in ReZero. Applying the ranking loss directly to f_img trains the encoder from step one, so no warm-up schedule is needed. The softplus constraint is dropped. |
+| A6: batch-wise orthogonal projection | **Rejected** | With 16 bags per batch and about 10 clinical dimensions, the projection removes almost everything. The frozen g_clin and the within-stratum ranking loss already block subtype shortcuts. |
+| Safeguard 2: inward validity flags | **Accepted** | Clamp to the last interior value on the ray, plus 2 flags. |
+| Safeguard 3: joint transform of positions and normals | **Accepted, widened** | No anatomical frame exists (identity affines), and acquisition planes may differ by trial. ±15° about one axis assumes a shared frame, so full random 3D rotation + reflection is used in training, with 8-rotation averaging at inference. |
+| Safeguard 4: normalise by the 6–10 mm shell | **Modified** | The shell is a studied region (Method 2), so normalising by it would erase the signal under test. Primary: scale-invariant relative kinetics. Sensitivity: normalise by non-tumour tissue in the crop. The anisotropy audit and the 0.65 trigger are kept. |
+| Safeguard 5: chemotherapy classes | **Accepted** | 5 multi-hot classes; zero-variance classes dropped per fit. |
+| Upgrade 1: 9 trans-boundary gradient channels | **Rejected as channels** | They are linear combinations of stored samples, which the network can learn. Kept as interpretable patient-level summaries. 31 channels instead of 40. |
+| Upgrade 2: core-to-margin cross-attention | **Conditional; dropped 2026-11-09 (below)** | Runs only if both Method 2 and Method 4 beat B1 in inner CV and concatenation helps. Otherwise it adds overfitting risk on ~1,160 training patients. |
+| Upgrade 3: pooled trial × subtype concordance | **Accepted as the primary endpoint** | Maximum power; immune to trial calibration offsets and subtype prevalence. |
+| Data contract (`[2048, 40]`, < 1.5 GB) | **Modified** | `[2048, 31]`, plus crops for B5 and B6 and a radiomics table. Kaggle inputs allow larger bundles. |
+| `inner_fold_s0..s4` | **Replaced** | One `cv_fold` column (0–4) serves every analysis: the primary CV, LOTO inner runs and the external fit. |
+| Implementation directives (paths, seeding, dual-GPU launcher, tie-aware metrics, locking) | **Accepted** | The launcher is written when Kaggle training starts (Phase 2). |
+
+## Earlier plan
+
+| Item | Decision | Reason |
+|---|---|---|
+| LOTO as the primary design | **Changed: pooled 5-fold nested CV is primary; LOTO is the key secondary** | I-SPY2 holds 92% of within-stratum pairs, but its LOTO training set is only 468 patients. |
+| Success = ≥ 0.05 in 2 of 3 trials | **Changed** | Lower CI bound of ΔC_strat > 0; ≥ 0.03 is called clinically meaningful; LOTO consistency is secondary. |
+| B4 (v1 re-run) and H1 (v1 slices) | **Dropped** | v1 was never published, and dropping them saves building slice bags. |
+| A1–A5 on v1 slice bags | **Moved to Method 2** | Method 2 trains in seconds, so the ablations are cheap. |
+| LOTO for imaging models | **Run only after gate 3** | Keeps the generalisation test untouched during development. |
+
+## Supervisor report and MAMA-MIA challenge (2026-11-09)
+
+Sources: `CGMRNet_Supervisor_Report_2026-10-10.pdf` (v1's results through 10 October 2026) and the MAMA-MIA challenge paper (arXiv 2603.01250). `PROTOCOL.md` carries the result.
+
+| Item | Decision | Reason |
+|---|---|---|
+| v1 segmentation study (Light U-Net, ResUNet, U-Net++, SimCLR, DINOv2), distillation, few-shot, explainability | **Out of scope** | Nested Dice differences were ≤ 0.004 with CIs spanning 0. Distillation is a known technique and cost 0.008 Dice. Training was on tumour-centred crops (detection given away) with no external test, and MAMA-MIA already ships expert and nnU-Net masks. None of it answers a pCR question. |
+| v1 nested pCR results | **Used as motivation** (protocol section 1) | Clinical logistic regression (mean fold AUC 0.689) beat every MRI model, in line with B1 (0.685). |
+| v1 segmentation networks as a mask source | **Rejected** | They were trained at 192 × 192 on the spongy BreastDCEDL masks. MAMA-MIA automatic masks are the deployable source. |
+| Menopause (in v1's clinical model) | **Still excluded** | It is missing for every I-SPY1 patient, so it reveals the trial; age carries most of its information. |
+| v1's "no millimetre claims" limitation | **Resolved** | Metadata spacing reproduces annotation volumes (I-SPY1: median ratio 1.000, 98% within 15%). |
+| v1's F1-tuned thresholds (all patients positive) | **Not repeated** | The primary endpoint is threshold-free; clinical utility is judged by decision curves. |
+| v1 data exposure | **Declared** (protocol section 3) | All 1,450 patients were explored; NACT-Pilot is the only untouched cohort. |
+| MAMA-MIA challenge Task 2 | **Positioning** | Image-only models were near chance at unseen centres (top three AUC 0.46–0.57). There was no clinical baseline and no subtype analysis, which is the gap H1 tests. |
+| Best public challenge method as B8 | **Conditional, results-blind** | Retrained on our folds only if its code runs on our data within two days; decided in week 2. |
+| Challenge test centres as external data | **Rejected** | Subtype and clinical variables are withheld at test time, so C_strat cannot be computed there. |
+| Upgrade 2 (cross-attention) and Method 3 (conformal) | **Dropped** | One question, one claim. Each extra module is another result-dependent fork. |
+| Informative null | **Added** (protocol section 4) | An upper CI bound of ΔC_strat below 0.03 is reported as "no clinically meaningful within-subtype gain", so either outcome is a result. |
+| Target journal | **Set by outcome** (protocol section 10) | Success with G2: Medical Image Analysis, fallback CMIG. Informative null: Radiology: Artificial Intelligence, fallback European Radiology. |
+
+## Baselines B2, B3, B7 and the gates (2026-11-09)
+
+| Item | Decision | Reason |
+|---|---|---|
+| PyRadiomics for B3 | **Replaced by MIRP 2.7** | PyRadiomics 3.1.0 has no Windows wheels for any Python version and no compiler is available. MIRP is IBSI-compliant, maintained by the IBSI's lead author, and installs as wheels. |
+| Radiomics settings | **Fixed** (protocol 5.1) | 1 mm trilinear resampling, masks thresholded at 0.5. Phases use 32 fixed bins (arbitrary MR units); kinetic maps use fixed bin sizes from their range floor (shared units across trials). Morphology is computed once. |
+| Size features | **Log scale** | Volume spans about three orders of magnitude in the pilot (0.25 to 340 mL); B2, B7 and their ICCs all use the log. |
+| Missing imaging features in B2, B3, B7 | **Median-imputed from the training part** | Keeps every baseline paired with B1 on all patients. Methods 2 and 4 instead stop if an input is missing, until the QA exclusion policy is set with the MAMA-MIA masks. |
+| Robustness sample | **Proportional by trial, seed 2026** | 135 / 41 / 24 patients; the pooled model is mostly I-SPY2, so stability matters in the same proportion. |
+| Gate with models still missing | **"incomplete", never "no-go"** | A no-go needs every gate-1 model (B3, B5, B6, B7) to have run; one passing model is enough for a go. |
+
+## B5, B6 and the Kaggle bundle (2026-11-09)
+
+| Item | Decision | Reason |
+|---|---|---|
+| B5 architecture | **Hugging Face ViT-B/16, 224 × 224, from `google/vit-base-patch16-224-in21k`** | The published weights (backup `BreastDCEDL_models.tar.gz`) hold 200 tensors and 85.8 M parameters and load strictly into this model once Transformers 5's renamed keys are mapped. They stay unused except for the planned consistency check. |
+| B5 and B6 training | **The shared loop, image only** (no offset, λ = 0) | Same batches, weighting and early stopping as every model, so differences come from the representation. |
+| Intensity scaling for B5 and B6 | **One scale per patient across the three phases** | Scaling each phase separately would erase the enhancement the phases encode; on the pilot, the tumour centre reads 0.49 / 0.83 / 0.89 (pre / early / late). |
+| Mixed precision | **B5 and B6 only** (float16 autocast on GPU) | ViT-B/16 is about 3 times slower in float32 on a T4; Methods 2 and 4 keep float32. |
+| B6 normalisation | **GroupNorm** | Every batch holds 2 strata, as for Method 4's LayerNorm. |
+| Kaggle bundle | **Pseudonymous keys (`k<key>`), derived tensors, and the code and protocol** | Kaggle runs then log the same code and protocol hashes as the laptop. No NIfTI and no patient ID leave the laptop; upload only after the licence check. |
+| Kaggle schedule | **B5 and B6 side by side on the two T4s; Method 4 in one process** | Method 4's model choice needs every config of an outer split in the same run. |
