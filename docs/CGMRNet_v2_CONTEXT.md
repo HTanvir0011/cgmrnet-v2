@@ -30,7 +30,7 @@ Smoke runs use BreastDCEDL masks and are code tests only: nobody has read an acc
 
 | Item | Location | Notes |
 |---|---|---|
-| Code | `C:\BDCL\cgmrnet_v2` (git) | README has the run order; this file is `docs/CGMRNet_v2_CONTEXT.md` |
+| Code | `C:\BDCL\cgmrnet_v2` (git), mirrored to the private GitHub repo [HTanvir0011/cgmrnet-v2](https://github.com/HTanvir0011/cgmrnet-v2) (branch `main`) | README has the run order; this file is `docs/CGMRNet_v2_CONTEXT.md` |
 | Data | `C:\BDCL\data` | `BreastDCEDL_metadata_min_crop.csv`, `v1_classification_df.csv`, `extracted/` (all three MinCrop archives, 23 GB) |
 | Study outputs | `C:\BDCL\outputs` | `tables/` (cohort, folds), `runs/B1/` |
 | Pilot outputs (code tests only, not study data) | `C:\BDCL\outputs_pilot` | I-SPY1 geometry (default, erode1, dilate1), robustness, radiomics (8 patients), crops |
