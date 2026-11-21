@@ -45,7 +45,8 @@ Smoke runs use BreastDCEDL masks and are code tests only: nobody has read an acc
 
 - **Laptop:** Windows 11, i7-12700H, 16 GB RAM, RTX 3050 4 GB (driver 555.97). The project venv `.venv` runs Python 3.14.6 with numpy 2.5.4, scipy 1.18.1, pandas 3.1.1, scikit-learn 1.9.1, scikit-image 0.26.0, nibabel 5.4.2, Open3D 0.20.0, PyMeshLab 2025.7.post1, PyTorch 2.15.0 (CPU build), MIRP 2.7.0 and Transformers 5.22.2 (`requirements-geom.txt` is the full freeze).
 - **Laptop jobs:** extraction, geometry, crops, radiomics, B1–B3, B7, Method 2, tests. Measured: geometry 10.6 s per patient; radiomics about 46 s per patient per worker (about 5 hours for 1,450 with 8 workers); crops 1 s per patient.
-- **Kaggle (2 × T4, 16 GB each):** B5, B6 and Method 4 from the bundle (`cgmr.build_bundle`, `kaggle/cgmrnet_v2_gpu.ipynb`). Method 4 on the laptop CPU took 33 s per run for one epoch on 172 patients, so full runs need the GPUs.
+- **Kaggle (2 × T4, 16 GB each):** B5, B6 and Method 4 from the bundle (`cgmr.build_bundle`, `kaggle/cgmrnet_v2_gpu.ipynb`), on one account only (Kaggle forbids one person operating several).
+- **Measured on Kaggle (2026-11-21, synthetic timing check, 1,450 patients, one T4 per job; Python 3.13, PyTorch 2.11):** about 30 s per epoch for B5, 5 s for B6 and 19 s for one Method 4 config. Projected with early stopping: B5 1.7–3.3 h, B6 0.6–1.1 h, Method 4 main grid 6–13 h, Method 4 ablations and LOTO/NACT-Pilot 34–68 h; about 50–100 single-T4 hours with reruns. A 2 × T4 session counts once against the quota (21 minutes cost 0.35 h), so that is about 25–50 quota hours, under two weeks of one account's 30 h/week. Risk: the Method 4 main grid runs in one process and could pass a 12 h session at the top of the range.
 - **Not available here:** PyRadiomics (no Windows wheels, no C compiler), hence MIRP; CUDA PyTorch on the laptop (CPU build installed).
 - **MeshLab desktop:** inspecting flagged meshes and rendering figures.
 
