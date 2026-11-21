@@ -1,6 +1,6 @@
 # CGMRNet v2 — project context
 
-Last updated: 2026-11-09. Start here. Authority runs `protocol/PROTOCOL.md` (the study protocol) > `protocol/DECISIONS.md` (why each choice was made) > this file > `protocol/supplemental_context_kaggle_workflow.md`. The shared plan doc for supervisors is [CGMRNet v2 Experiment Plan](https://claude.ai/artifact/9G4PJEdzByLW4FGscVU4gs).
+Last updated: 2026-11-21. Start here. Authority runs `protocol/PROTOCOL.md` (the study protocol) > `protocol/DECISIONS.md` (why each choice was made) > this file > `protocol/supplemental_context_kaggle_workflow.md`. The shared plan doc for supervisors is [CGMRNet v2 Experiment Plan](https://claude.ai/artifact/9G4PJEdzByLW4FGscVU4gs).
 
 ---
 
@@ -12,7 +12,7 @@ Last updated: 2026-11-09. Start here. Authority runs `protocol/PROTOCOL.md` (the
 |---|---|
 | Done | Cohort (1,450) and folds; B1; geometry pipeline and its I-SPY1 pilot; extraction of every MinCrop archive; final direction, protocol draft, decision log, plan doc |
 | Code written, tested (32 tests) and smoke-run on the I-SPY1 pilot | Method 1 frame, Method 2, Method 4; baselines B2, B3, B5, B6, B7; the B7 stability filter; radiomics; crops; gates; Kaggle bundle and notebook |
-| Waiting | MAMA-MIA masks and clinical table (Synapse: the critical path); licence check before any Kaggle upload; the professor's rejection comments; B8 feasibility (week 2); protocol freeze (end of week 3); every real run |
+| Waiting | MAMA-MIA masks and clinical table (Synapse: the critical path); licence check before any Kaggle upload; the professor's rejection comments; protocol freeze (end of week 3); every real run |
 
 Smoke runs use BreastDCEDL masks and are code tests only: nobody has read an accuracy number from an image model.
 
@@ -20,7 +20,7 @@ Smoke runs use BreastDCEDL masks and are code tests only: nobody has read an acc
 
 1. Register on Synapse; download MAMA-MIA masks and the clinical table (chemotherapy agents).
 2. Check that MAMA-MIA masks line up with MinCrop; refit B1 with the chemotherapy classes.
-3. Week 2: decide B8 (the challenge's best public pCR model) by whether its code runs on our data within two days.
+3. B8 is decided: dropped on 2026-11-21 (no public challenge code can run here within two days; see `protocol/DECISIONS.md`).
 4. End of week 3: freeze the protocol, hash it, commit it.
 5. Week 4: baselines on the real data, then gate 1.
 
@@ -91,7 +91,7 @@ Smoke runs use BreastDCEDL masks and are code tests only: nobody has read an acc
 - **Outcomes:** success = lower CI bound above 0 (≥ 0.03 clinically meaningful); informative null = upper bound below 0.03; otherwise a benchmark.
 - **Secondary:** LOTO (after gate 3), NACT-Pilot once, AUC, PR-AUC, calibration, decision curves (no F1-tuned thresholds), subgroups.
 - **B1 bar:** primary C_strat 0.533 [0.495–0.571], AUC 0.685; LOTO 0.550 [0.515–0.587] (held-out I-SPY2 0.549, I-SPY1 0.653, Duke 0.531). It will be refit once MAMA-MIA's chemotherapy classes arrive.
-- **Models:** baselines B1–B8 (B4 dropped); Method 1 = residual fusion `logit = g_clin + α · f_img`, α from 0, FiLM on HR/HER2, BCE + λ · within-stratum ranking loss; Method 2 = habitats + 3D shells (comparator); Method 4 = kinetic surface profiles (the claim). Method 3 and cross-attention are dropped.
+- **Models:** baselines B1–B7 (B4 dropped; B8 dropped in week 2); Method 1 = residual fusion `logit = g_clin + α · f_img`, α from 0, FiLM on HR/HER2, BCE + λ · within-stratum ranking loss; Method 2 = habitats + 3D shells (comparator); Method 4 = kinetic surface profiles (the claim). Method 3 and cross-attention are dropped.
 - **Gates (inner CV only):** G1 end of week 4 (B3, B5, B6 or B7 beats B1 in ≥ 3 of 5 folds); G2 end of week 7 (Method 1 with Method 2 adds ≥ 0.02 in ≥ 3 of 5 folds); G3 start of week 12 (freeze, then LOTO and NACT-Pilot).
 - **Target journal by outcome:** success with G2 → Medical Image Analysis (fallback CMIG); informative null → Radiology: Artificial Intelligence (fallback European Radiology).
 
@@ -150,8 +150,8 @@ Every run writes `config.json` (code and protocol hashes), `inner_predictions.cs
 
 | Weeks | Dates | Work | State |
 |---|---|---|---|
-| 1–3 | 9–29 Nov | MAMA-MIA, mask alignment, B1 with chemotherapy, geometry and QA for all patients, robustness, radiomics, crops, B8 check, protocol freeze | code ready; waiting on MAMA-MIA |
-| 4 | 30 Nov–6 Dec | Baselines B2–B8 → gate 1 | code ready |
+| 1–3 | 9–29 Nov | MAMA-MIA, mask alignment, B1 with chemotherapy, geometry and QA for all patients, robustness, radiomics, crops, protocol freeze | code ready; B8 decided (dropped); waiting on MAMA-MIA |
+| 4 | 30 Nov–6 Dec | Baselines B2–B7 → gate 1 | code ready |
 | 5–7 | 7–27 Dec | Method 1 with Method 2, A1–A5 → gate 2 | frame ready; ablation switches not built |
 | 8–10 | 28 Dec–17 Jan | Methods 2 and 4 in full, H and S ablations, representation choice | Method 4 ready |
 | 11 | 18–24 Jan | Robustness, trial-leakage test, figures | to build |
@@ -171,7 +171,7 @@ Every run writes `config.json` (code and protocol hashes), `inner_predictions.cs
 | B5 | BreastDCEDL ViT-B/16, retrained, 3 largest slices | Published method on the same data |
 | B6 | 3D ResNet-10 on a 64 mm cube | Why not plain 3D? |
 | B7 | B1 + ICC-stable shape and curvature | Does shape alone add value? |
-| B8 | Best MAMA-MIA challenge pCR model with public code (if it runs within two days) | Strongest recent method |
+| B8 | Dropped (2026-11-21): no public challenge pCR code can run here within two days; the challenge's external results are cited | — |
 | A1–A5 | Method 1 ablations: concatenation, no FiLM, λ = 0, image only, g_clin not frozen | Which parts of Method 1 matter |
 | H2–H6 | Method 2: habitats only, shells only, both, k = 2 and 4, expert masks | Which voxel regions carry signal |
 | S1–S7 | Method 4: geometry only, d = 0 only, inner rim, outer band, full, three mesh settings, expert masks | Where on the margin the signal sits |

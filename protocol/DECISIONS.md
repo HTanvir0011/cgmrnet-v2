@@ -44,7 +44,7 @@ Sources: `CGMRNet_Supervisor_Report_2026-10-10.pdf` (v1's results through 10 Oct
 | v1's F1-tuned thresholds (all patients positive) | **Not repeated** | The primary endpoint is threshold-free; clinical utility is judged by decision curves. |
 | v1 data exposure | **Declared** (protocol section 3) | All 1,450 patients were explored; NACT-Pilot is the only untouched cohort. |
 | MAMA-MIA challenge Task 2 | **Positioning** | Image-only models were near chance at unseen centres (top three AUC 0.46–0.57). There was no clinical baseline and no subtype analysis, which is the gap H1 tests. |
-| Best public challenge method as B8 | **Conditional, results-blind** | Retrained on our folds only if its code runs on our data within two days; decided in week 2. |
+| Best public challenge method as B8 | **Conditional, results-blind; dropped 2026-11-21 (below)** | Retrained on our folds only if its code runs on our data within two days; decided in week 2. |
 | Challenge test centres as external data | **Rejected** | Subtype and clinical variables are withheld at test time, so C_strat cannot be computed there. |
 | Upgrade 2 (cross-attention) and Method 3 (conformal) | **Dropped** | One question, one claim. Each extra module is another result-dependent fork. |
 | Informative null | **Added** (protocol section 4) | An upper CI bound of ΔC_strat below 0.03 is reported as "no clinically meaningful within-subtype gain", so either outcome is a result. |
@@ -72,3 +72,16 @@ Sources: `CGMRNet_Supervisor_Report_2026-10-10.pdf` (v1's results through 10 Oct
 | B6 normalisation | **GroupNorm** | Every batch holds 2 strata, as for Method 4's LayerNorm. |
 | Kaggle bundle | **Pseudonymous keys (`k<key>`), derived tensors, and the code and protocol** | Kaggle runs then log the same code and protocol hashes as the laptop. No NIfTI and no patient ID leave the laptop; upload only after the licence check. |
 | Kaggle schedule | **B5 and B6 side by side on the two T4s; Method 4 in one process** | Method 4's model choice needs every config of an outer split in the same run. |
+
+## B8 decided (2026-11-21, week 2, before any result)
+
+B8 was to be the MAMA-MIA challenge Task 2 method with the best test balanced accuracy among those with public code, kept only if that code ran on our data within two days. **Decision: B8 is dropped**, and the paper cites the challenge's external results instead (image-only top three AUC 0.46–0.57 at three unseen centres).
+
+| Candidate | Finding | Why it fails the rule |
+|---|---|---|
+| FME (2nd overall; best AUC and balanced accuracy of the top three), `FraunhoferMEVIS/MAMA-MIA-Challange-FME` | Full training code: Kinetics-400-pretrained TorchVision video models (Swin3D-T, MC3-18, R(2+1)D-18, R3D-18) on a lesion bounding-box crop of the first three time points, z-scored by the pre-contrast phase, 8-flip test-time augmentation; final model = an ensemble of 25 | (1) Its Fraunhofer licence allows non-commercial research use only on the licensee's own computers and forbids reproducing or distributing copies, modified or not: it cannot run on Kaggle or sit in our repository, bundle or code release. (2) The final ensemble's configurations are not public (the submission loads 25 ONNX models from folders outside the repository), so reproducing it means rerunning its 120-trial × 5-fold Ray Tune search inside every training set, about 3,000 trainings. (3) It needs the full MAMA-MIA series (first three time points), which we do not hold, and expert-mask crops for training. (4) Its model selection uses menopausal status, missing for every I-SPY1 patient. |
+| pimed-lab (1st on the fairness-weighted score) | The repository listed in the challenge paper no longer exists | No code |
+| AI Strollers (3rd) | Repository with no licence, vendoring a modified MONAI | No permission to use |
+| PM (best balanced accuracy, rank 13) | No public code found | No code |
+
+The comparator roles stay covered: B5 is the published method on these data (a pretrained ViT), and B6 is a 3D CNN on the tumour, the same family as FME's 3D video models on a lesion crop.

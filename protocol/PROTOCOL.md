@@ -124,7 +124,7 @@ Here t is the trial, s the subtype, and P_ts and N_ts the pCR and non-pCR patien
 | B5 | BreastDCEDL ViT, retrained: Hugging Face ViT-B/16 at 224 × 224 (the published weights' architecture) from ImageNet-21k weights; lr 3e-5, ≤ 30 epochs, patience 5 | RGB of pre / early / late on the 3 largest tumour slices, one intensity scale per patient; patient score = mean slice logit; flips | Published method on the same data |
 | B6 | 3D ResNet-10 from scratch (GroupNorm, 64–512 channels); lr 3e-4, ≤ 60 epochs, patience 10 | 64 mm cube at 1 mm around the tumour's centre of mass, 3 phases on one intensity scale per patient; flips on 3 axes, ±10% intensity | Why not plain 3D? |
 | B7 | B1 + shape | + mesh shape and curvature features with ICC(3,1) ≥ 0.75 under every perturbation (section 7.4); size features on a log scale | Does shape alone add value? |
-| B8 | MAMA-MIA challenge Task 2 method with the highest test balanced accuracy among those with public code (FME's, unless another is found), retrained on our folds | Its own image inputs | Strongest recent image-only method on the same collections. Kept only if its code runs on our data within a two-day time box, decided in week 2 before any result |
+| B8 | Dropped on 2026-11-21 under the week-2 rule (decided before any result) | — | No public challenge pCR code can run in this study within two days: FME's licence bars cloud use and redistribution and its final configurations are unpublished; the other top teams' code is gone or unlicensed. The challenge's external results are cited instead (`DECISIONS.md`) |
 
 B2, B3 and B7 run through B1's nested scheme with the extra columns. A patient without imaging features keeps B1's inputs, with the imaging columns median-imputed from the training part, so every baseline stays paired with B1 on all patients.
 
@@ -293,7 +293,7 @@ H1 (v1 slices) is dropped together with B4.
 | Weeks | Dates | Phase |
 |---|---|---|
 | 1 | 9–15 Nov | Repository, cohort, folds, B1, geometry self-test, I-SPY1 pilot, MAMA-MIA download |
-| 1–3 | 9–29 Nov | Extraction, mask alignment, meshes, QA, profiles, voxel samples, shells; B8 feasibility (week 2); protocol freeze |
+| 1–3 | 9–29 Nov | Extraction, mask alignment, meshes, QA, profiles, voxel samples, shells; B8 decision (week 2: dropped); protocol freeze |
 | 4 | 30 Nov–6 Dec | Baselines → G1 |
 | 5–7 | 7–27 Dec | Method 1 with Method 2 bags, A1–A5 → G2 |
 | 8–10 | 28 Dec–17 Jan | Methods 2 and 4 in full (H, S ablations), representation choice |
