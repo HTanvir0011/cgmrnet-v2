@@ -136,7 +136,7 @@ It gives spacing-correct meshes and millimetre distances, true 3D peritumoral sh
 | `robustness.py` | ICC(3,1) and B7's stable feature list | laptop |
 | `build_radiomics.py` | MIRP IBSI radiomics: 6 images × tumour and 0–5 mm shell, 1 mm isotropic | laptop |
 | `build_crops.py` | B5 slices (3 × RGB 224²) and B6 cubes (64 mm at 1 mm) | laptop |
-| `fusion.py` | Method 1 frame, shared training loop, nested CV, command line | both |
+| `fusion.py` | Method 1 frame, shared training loop, nested CV, command line, ablation switches (`--variant`: A1–A5, H2–H6, S1–S7) | both |
 | `method2.py`, `method4.py` | Methods 2 and 4 | laptop, Kaggle |
 | `b5_vit.py`, `b6_resnet3d.py` | B5 (retrained BreastDCEDL ViT-B/16) and B6 (3D ResNet-10), image only | Kaggle |
 | `gates.py` | gates 1 and 2 from inner-validation predictions | laptop |
@@ -152,7 +152,7 @@ Every run writes `config.json` (code and protocol hashes), `inner_predictions.cs
 |---|---|---|---|
 | 1–3 | 9–29 Nov | MAMA-MIA, mask alignment, B1 with chemotherapy, geometry and QA for all patients, robustness, radiomics, crops, protocol freeze | code ready; B8 decided (dropped); waiting on MAMA-MIA |
 | 4 | 30 Nov–6 Dec | Baselines B2–B7 → gate 1 | code ready |
-| 5–7 | 7–27 Dec | Method 1 with Method 2, A1–A5 → gate 2 | frame ready; ablation switches not built |
+| 5–7 | 7–27 Dec | Method 1 with Method 2, A1–A5 → gate 2 | code ready (ablations via `--variant`) |
 | 8–10 | 28 Dec–17 Jan | Methods 2 and 4 in full, H and S ablations, representation choice | Method 4 ready |
 | 11 | 18–24 Jan | Robustness, trial-leakage test, figures | to build |
 | 12 | 25–31 Jan | Gate 3 freeze; LOTO; NACT-Pilot once | — |

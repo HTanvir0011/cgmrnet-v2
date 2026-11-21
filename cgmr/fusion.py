@@ -54,16 +54,83 @@ class GatedAttention(nn.Module):
 
 
 class Residual(nn.Module):
-    """alpha starts at 0, so training starts exactly at B1; alpha still gets gradient (sigma - y) * f_img (ReZero)."""
+    """alpha starts at 0, so training starts exactly at B1; alpha still gets gradient (sigma - y) * f_img (ReZero).
+    `side` is B1's logit, or zeros for image-only models."""
 
     def __init__(self, encoder):
         super().__init__()
         self.encoder = encoder
         self.alpha = nn.Parameter(torch.zeros(()))
 
-    def forward(self, x, code, offset):
-        f = self.encoder(x, code)
-        return offset + self.alpha * f, f
+    def combine(self, f, side):
+        return side + self.alpha * f, f
+
+    def forward(self, x, code, side):
+        return self.combine(self.encoder(x, code), side)
+
+
+class Joint(Residual):
+    """A5: B1's linear model starts from its fitted coefficients but trains with the image part.
+    `side` is the standardised clinical design matrix."""
+
+    def __init__(self, encoder, coef, intercept):
+        super().__init__(encoder)
+        self.clin = nn.Linear(len(coef), 1)
+        with torch.no_grad():
+            self.clin.weight.copy_(torch.as_tensor(coef, dtype=torch.float32).view(1, -1))
+            self.clin.bias.fill_(float(intercept))
+
+    def combine(self, f, side):
+        return self.clin(side).squeeze(-1) + self.alpha * f, f
+
+
+class Concat(nn.Module):
+    """A1: a classic fusion head (one hidden layer) on the image embedding and the standardised clinical inputs,
+    trained from scratch. With no separate image score, the ranking loss applies to the fused logit."""
+
+    def __init__(self, encoder, n_clin):
+        super().__init__()
+        dim = encoder.out.in_features
+        encoder.out = nn.Identity()  # the encoder now returns its pooled embedding
+        self.encoder = encoder
+        self.head = nn.Sequential(nn.Linear(dim + n_clin, 32), nn.ReLU(), nn.Linear(32, 1))
+
+    def combine(self, z, side):
+        logit = self.head(torch.cat([z, side], -1)).squeeze(-1)
+        return logit, logit
+
+    def forward(self, x, code, side):
+        return self.combine(self.encoder(x, code), side)
+
+
+def build_model(frame, encoder, clin):
+    if frame == 'joint':
+        return Joint(encoder, clin.model.coef_[0], clin.model.intercept_[0])
+    if frame == 'concat':
+        return Concat(encoder, len(clin.columns))
+    return Residual(encoder)
+
+
+# Ablations (protocol section 6): switches merged into every config, and an optional grid filter.
+VARIANTS = {
+    'A1': ({'frame': 'concat'}, None),
+    'A2': ({'film': False}, None),
+    'A3': ({}, lambda c: c['lam'] == 0),
+    'A4': ({'frame': 'image'}, None),
+    'A5': ({'frame': 'joint'}, None),
+    'H2': ({'parts': 'habitats'}, None),
+    'H3': ({'parts': 'shells'}, lambda c: c['k'] == 2),  # k is unused without habitats; one k avoids repeat fits
+    'H5-k2': ({}, lambda c: c['k'] == 2),
+    'H5-k4': ({}, lambda c: c['k'] == 4),
+    'H6': ({}, None),
+    'S1': ({'channels': 'geometry'}, None),
+    'S2': ({'channels': 'surface'}, None),
+    'S3': ({'channels': 'inner'}, None),
+    'S4': ({'channels': 'outer'}, None),
+    'S6': ({}, None),
+    'S7': ({}, None),
+}
+INPUT_VARIANTS = {'H6', 'S6', 'S7'}  # these change only the inputs (expert masks, mesh setting) given by --geometry
 
 
 def rank_loss(f, y, stratum):
@@ -136,8 +203,8 @@ def predict(model, data, idx, t, chunk=32, amp=False):
         for start in range(0, len(idx), chunk):
             b = idx[start:start + chunk]
             fs.append(torch.stack([model.encoder(v, t.code[b]).float() for v in data.views(b)]).mean(0))
-    f = torch.cat(fs)
-    return t.offset[idx] + model.alpha.detach() * f, f
+        logit, f = model.combine(torch.cat(fs), t.side[idx])
+    return logit.float(), f.float()
 
 
 def fit(model, data, tr, va, t, cfg, seed):
@@ -154,7 +221,7 @@ def fit(model, data, tr, va, t, cfg, seed):
         for _ in range(steps):
             b = tr[torch.as_tensor(sampler(), device=tr.device)]
             with autocast(amp):
-                logit, f = model(data.batch(b), t.code[b], t.offset[b])
+                logit, f = model(data.batch(b), t.code[b], t.side[b])
             loss = objective(logit.float(), f.float(), t.y[b], t.stratum[b], cfg['lam'], t.weight[b])
             opt.zero_grad()
             scaler.scale(loss).backward()
@@ -184,14 +251,15 @@ def run_tensors(cohort, clin, y, stratum, tr, device):
     def as_t(a, dtype=torch.float32):
         return torch.tensor(a, dtype=dtype, device=device)  # a copy: pandas 3 hands out read-only arrays
 
-    b1 = as_t(clin.logit(cohort))
     return SimpleNamespace(y=as_t(y, torch.long), stratum=as_t(stratum, torch.long), y_np=y, stratum_np=stratum,
-                           offset=b1, b1=b1, code=as_t(receptor_code(cohort, clin.fill)), weight=as_t(weight))
+                           b1=as_t(clin.logit(cohort)), clin_x=as_t((clin._matrix(cohort) - clin.mean) / clin.std),
+                           code=as_t(receptor_code(cohort, clin.fill)), weight=as_t(weight))
 
 
-def run_nested(method, cohort, folds, analysis, grid, device, epochs=None, log=print):
+def run_nested(method, cohort, folds, analysis, grid, device, epochs=None, log=print, switches=None):
     """Every grid config trains on each inner run of an outer split; the config with the best pooled
-    inner-validation C_strat is chosen, and the mean of its inner runs' test probabilities is the prediction."""
+    inner-validation C_strat is chosen, and the mean of its inner runs' test probabilities is the prediction.
+    `switches` (an ablation's) are merged into every config."""
     y = cohort.pcr.to_numpy()
     stratum = np.unique(strata_key(cohort.trial, cohort.subtype), return_inverse=True)[1]
     base = cohort[['pid', 'key', 'trial', 'subtype', 'pcr']]
@@ -202,19 +270,22 @@ def run_nested(method, cohort, folds, analysis, grid, device, epochs=None, log=p
         C, _ = choose_C(cohort, runs)
         scores, test_runs = {}, {}
         for name, cfg in grid.items():
-            cfg = dict(method.defaults, **cfg, **({'epochs': epochs} if epochs else {}))
+            cfg = dict(method.defaults, **(switches or {}), **cfg, **({'epochs': epochs} if epochs else {}))
+            # image-only models (B5, B6, ablation A4) keep B1 only as the paired reference
+            frame = cfg.get('frame', 'residual' if getattr(method, 'residual', True) else 'image')
             parts, test_runs[name] = [], []
             for r, tr, va, te in runs:
                 started = time.time()
                 seed_all(r)
                 clin = ClinicalModel(C).fit(cohort[tr])
                 t = run_tensors(cohort, clin, y, stratum, tr, device)
-                if not getattr(method, 'residual', True):  # image-only models (B5, B6): B1 is only the paired reference
-                    t.offset = torch.zeros_like(t.b1)
+                t.side = {'residual': t.b1, 'image': torch.zeros_like(t.b1)}.get(frame, t.clin_x)
+                if cfg.get('film') is False:  # A2: a zeroed receptor code leaves FiLM nothing to condition on
+                    t.code = torch.zeros_like(t.code)
                 amp = bool(cfg.get('amp')) and str(device).startswith('cuda')
                 tr_i, va_i = (torch.as_tensor(np.flatnonzero(m), device=device) for m in (tr, va))
                 data = method.prepare(np.flatnonzero(tr), cfg, seed=r, device=device)
-                model = Residual(method.encoder(cfg)).to(device)
+                model = build_model(frame, method.encoder(cfg), clin).to(device)
                 info = fit(model, data, tr_i, va_i, t, cfg, seed=r)
                 p_val = torch.sigmoid(predict(model, data, va_i, t, amp=amp)[0]).cpu().numpy()
                 parts.append(base[va].assign(p=p_val, p_b1=torch.sigmoid(t.b1[va_i]).cpu().numpy(),
@@ -243,21 +314,35 @@ def main(method):
     parser.add_argument('--tables-root', type=Path, default=None, help='folder holding tables/ (default: --output-dir)')
     parser.add_argument('--analysis', default='primary', choices=['primary', 'loto', 'external'])
     parser.add_argument('--trials', nargs='+', default=None, help='restrict to these trials (code tests only)')
-    parser.add_argument('--configs', nargs='+', default=None, help='subset of the grid (code tests only)')
+    parser.add_argument('--configs', nargs='+', default=None,
+                        help="subset of the grid (code tests; ablations reuse the main run's most-chosen config)")
+    parser.add_argument('--variant', choices=sorted(VARIANTS), default=None,
+                        help='ablation from protocol section 6; outputs go to runs/<model>-<variant>')
     parser.add_argument('--max-epochs', type=int, default=None, help='override the epoch ceiling (code tests only)')
     parser.add_argument('--device', default='cuda' if torch.cuda.is_available() else 'cpu')
     args = parser.parse_args()
+    switches, keep_config = VARIANTS[args.variant] if args.variant else ({}, None)
+    if args.variant and args.variant[0] not in getattr(method, 'ablations', ''):
+        parser.error(f'{args.variant} is not an ablation of {method.name}')
+    grid = {n: c for n, c in method.grid.items()
+            if (not args.configs or n in args.configs) and (keep_config is None or keep_config(c))}
+    if not grid:
+        parser.error('no grid config left after --configs and --variant')
     cohort, folds = load_tables(args.tables_root or args.output_dir)
     if args.trials:
         keep = cohort.trial.isin(args.trials).to_numpy()
         cohort, folds = cohort[keep].reset_index(drop=True), folds[keep].reset_index(drop=True)
     method.load(cohort.key.to_numpy(), args.geometry)
-    grid = {n: c for n, c in method.grid.items() if not args.configs or n in args.configs}
-    out = args.output_dir / 'runs' / method.name / args.analysis
-    lock_run(out, {'model': method.name, 'analysis': args.analysis, 'geometry': str(args.geometry),
-                   'patients': len(cohort), 'trials': args.trials, 'grid': grid, 'defaults': method.defaults,
-                   'max_epochs_override': args.max_epochs, 'device': args.device, 'torch': torch.__version__})
-    predictions, inner, selection = run_nested(method, cohort, folds, args.analysis, grid, args.device, args.max_epochs)
+    name = method.name if not args.variant else f'{method.name}-{args.variant}'
+    if args.variant in INPUT_VARIANTS:
+        name += f'-{args.geometry.name}'
+    out = args.output_dir / 'runs' / name / args.analysis
+    lock_run(out, {'model': method.name, 'variant': args.variant, 'switches': switches, 'analysis': args.analysis,
+                   'geometry': str(args.geometry), 'patients': len(cohort), 'trials': args.trials, 'grid': grid,
+                   'defaults': method.defaults, 'max_epochs_override': args.max_epochs, 'device': args.device,
+                   'torch': torch.__version__})
+    predictions, inner, selection = run_nested(method, cohort, folds, args.analysis, grid, args.device, args.max_epochs,
+                                               switches=switches)
     if predictions is not None:
         predictions.to_csv(out / 'predictions.csv', index=False)  # sealed: not summarised before gate 3
     inner.to_csv(out / 'inner_predictions.csv', index=False)

@@ -85,3 +85,15 @@ B8 was to be the MAMA-MIA challenge Task 2 method with the best test balanced ac
 | PM (best balanced accuracy, rank 13) | No public code found | No code |
 
 The comparator roles stay covered: B5 is the published method on these data (a pretrained ViT), and B6 is a 3D CNN on the tumour, the same family as FME's 3D video models on a lesion crop.
+
+## Ablation switches and Kaggle accounts (2026-11-21)
+
+| Item | Decision | Reason |
+|---|---|---|
+| How ablations run | **One `--variant` flag on the Method 2 / Method 4 command line** | Each ablation is a small switch inside the shared loop, so folds, nested CV and the paired B1 stay identical; outputs go to `runs/<model>-<ID>`. |
+| A1 (concatenation) | **One hidden layer on [image embedding, standardised clinical inputs], from scratch; ranking loss on the fused logit** | The classic fusion design; it has no separate image score to rank. |
+| A2 (no FiLM) | **Zeroed receptor code** | FiLM then has nothing to condition on, while the network stays the same size. |
+| S1–S4 | **Zero the dropped channels after scaling** | Keeps the network unchanged; positions always stay, as the first graph needs them. |
+| S6 settings | **0.7 mm and 1.5 mm remeshing, 30 smoothing steps** | The realistic alternatives; no smoothing leaves stair steps from 2–3 mm slices. |
+| Method 4 ablation grid | **Reuse the main run's most often chosen λ** (except A3) | Cuts GPU time threefold; ablations are descriptive. |
+| Kaggle accounts | **One: the project owner's own** | Kaggle's terms forbid one person having, controlling or operating more than one account; one account's weekly quota covers the estimated 70–105 GPU-hours over weeks 4–12. |

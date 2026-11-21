@@ -32,24 +32,36 @@ class InstanceMIL(nn.Module):
         return self.out(self.drop(self.pool(h)[0])).squeeze(-1)
 
 
-class Bags:
-    """k habitat instances + 3 shell instances per patient; k-means and scaling are fit on the training part only."""
+def habitats(voxels, train, k, seed):
+    """[patients, k, 16] habitat descriptors from k-means fit on the training patients' voxels only."""
+    rng = np.random.default_rng(seed)
+    sample = np.concatenate([voxels[i][rng.choice(len(voxels[i]), PER_PATIENT, replace=len(voxels[i]) < PER_PATIENT)]
+                             for i in train])
+    mu, sd = sample.mean(0), sample.std(0) + 1e-9  # standardised maps, so wash-in does not dominate the distances
+    km = KMeans(k, n_init=4, random_state=seed).fit((sample - mu) / sd)
+    rank = np.argsort(np.argsort(km.cluster_centers_[:, 0]))  # habitat 0 has the lowest wash-in
+    out = []
+    for v in voxels:
+        label = rank[km.predict((v - mu) / sd)]
+        out.append([region_descriptor(v[label == j], np.mean(label == j)) for j in range(k)])
+    return np.asarray(out, np.float32)
 
-    def __init__(self, voxels, shells, train, k, seed, device):
-        rng = np.random.default_rng(seed)
-        sample = np.concatenate([voxels[i][rng.choice(len(voxels[i]), PER_PATIENT, replace=len(voxels[i]) < PER_PATIENT)]
-                                 for i in train])
-        mu, sd = sample.mean(0), sample.std(0) + 1e-9  # standardised maps, so wash-in does not dominate the distances
-        km = KMeans(k, n_init=4, random_state=seed).fit((sample - mu) / sd)
-        rank = np.argsort(np.argsort(km.cluster_centers_[:, 0]))  # habitat 0 has the lowest wash-in
-        inst = []
-        for v, s in zip(voxels, shells):
-            label = rank[km.predict((v - mu) / sd)]
-            inst.append(np.vstack([[region_descriptor(v[label == j], np.mean(label == j)) for j in range(k)], s]))
-        inst = np.asarray(inst, np.float32)
+
+class Bags:
+    """k habitat instances + 3 shell instances per patient (H2 keeps only habitats, H3 only shells); k-means and
+    scaling are fit on the training part only."""
+
+    def __init__(self, voxels, shells, train, k, seed, device, parts='both'):
+        blocks = []
+        if parts != 'shells':
+            blocks.append(habitats(voxels, train, k, seed))
+        if parts != 'habitats':
+            blocks.append(np.asarray(shells, np.float32))
+        inst = np.concatenate(blocks, 1)
         flat = inst[train].reshape(-1, inst.shape[-1])
         inst = (inst - flat.mean(0)) / (flat.std(0) + 1e-6)
-        kind = np.broadcast_to(np.eye(k + N_SHELLS, dtype=np.float32), inst.shape[:2] + (k + N_SHELLS,))
+        n = inst.shape[1]
+        kind = np.broadcast_to(np.eye(n, dtype=np.float32), inst.shape[:2] + (n,))
         self.x = torch.as_tensor(np.concatenate([inst, kind], -1), device=device)
 
     def batch(self, idx):
@@ -62,6 +74,7 @@ class Bags:
 class Method:
     """Method 2: kinetic habitats and 3D shells as MIL instances inside the Method 1 frame (protocol 5.3)."""
     name = 'M2'
+    ablations = 'AH'
     defaults = {'lr': 1e-3, 'epochs': 100, 'patience': 15, 'dropout': 0.2}
     grid = {f'k{k}_lam{lam:g}': {'k': k, 'lam': lam} for k in (2, 3, 4) for lam in fusion.LAMBDAS}
 
@@ -81,13 +94,16 @@ class Method:
 
     def prepare(self, train, cfg, seed, device):
         # habitats depend on k and the run, not on lambda, so the grid's lambda values share one k-means fit
-        key = (cfg['k'], seed, train.tobytes())
+        parts = cfg.get('parts', 'both')
+        key = (cfg['k'], parts, seed, train.tobytes())
         if key not in self.cache:
-            self.cache[key] = Bags(self.voxels, self.shells, train, cfg['k'], seed, device)
+            self.cache[key] = Bags(self.voxels, self.shells, train, cfg['k'], seed, device, parts)
         return self.cache[key]
 
     def encoder(self, cfg):
-        return InstanceMIL(16 + cfg['k'] + N_SHELLS, cfg['dropout'])
+        parts = cfg.get('parts', 'both')
+        n = (cfg['k'] if parts != 'shells' else 0) + (N_SHELLS if parts != 'habitats' else 0)
+        return InstanceMIL(16 + n, cfg['dropout'])
 
 
 if __name__ == '__main__':

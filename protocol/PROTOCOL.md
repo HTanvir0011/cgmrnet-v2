@@ -215,6 +215,14 @@ logit = g_clin(x) + α · f_img(bag | HR, HER2)
 
 H1 (v1 slices) is dropped together with B4.
 
+**How each ablation runs** (`--variant <ID>`, outputs in `runs/<model>-<ID>`; same folds, nested CV and paired B1 as the main runs):
+
+- **A1:** a classic fusion head (one hidden layer of 32 units) on the image embedding and the standardised clinical inputs, trained from scratch. With no separate image score, the ranking loss applies to the fused logit.
+- **A2:** the receptor code is zeroed, so FiLM cannot condition on HR/HER2. **A3:** λ fixed at 0. **A4:** no clinical offset (the image score alone). **A5:** B1's linear model starts from its fitted coefficients and trains with the image part.
+- **H2 / H3:** habitat or shell instances only. **H5:** k fixed at 2 or at 4. **H6 and S7:** geometry built from the expert masks. **S6:** geometry rebuilt with 0.7 mm remeshing, 1.5 mm remeshing and 30 smoothing steps; no smoothing is left out, because 2–3 mm slices leave stair steps.
+- **S1–S4** keep the geometry channels (shape index, curvedness, normal, position) plus, in turn: no kinetics; d = 0; d = −4 to 0 with the validity flags; d = 0 to +8. The other channels are zeroed after scaling, so the network is unchanged.
+- Method 2 ablations keep the full grid. Method 4 ablations (except A3) reuse the main run's most often chosen λ, to save GPU time.
+
 ---
 
 ## 7. 3D geometry pipeline

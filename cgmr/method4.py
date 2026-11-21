@@ -8,12 +8,22 @@ import torch
 import torch.nn as nn
 
 from . import fusion
-from .geometry import CHANNELS
+from .geometry import CHANNELS, MAPS
 
 POINTS, K, VIEWS, JITTER_MM = 1024, 16, 8, 0.2
 NORMAL = slice(CHANNELS.index('n_z'), CHANNELS.index('n_z') + 3)
 POSITION = slice(CHANNELS.index('p_z'), CHANNELS.index('p_z') + 3)
 SCALED = [i for i, c in enumerate(CHANNELS) if not c.startswith(('valid_', 'n_', 'p_'))]  # kinetics, shape index, curvedness
+
+
+def kept_channels(name):
+    """Channels the S ablations keep (S1 geometry, S2 surface, S3 inner rim, S4 outer band). The rest are zeroed
+    after scaling, so the network is unchanged; positions always stay, as the first graph needs them."""
+    geometry = {'shape_index', 'curvedness', 'n_z', 'n_y', 'n_x', 'p_z', 'p_y', 'p_x'}
+    offsets = {'geometry': (), 'surface': (0,), 'inner': (-4, -2, 0), 'outer': (0, 2, 4, 6, 8)}[name]
+    return [i for i, c in enumerate(CHANNELS)
+            if c in geometry or (name == 'inner' and c.startswith('valid_'))
+            or (c.split('_')[0] in MAPS and int(c.split('_')[1]) in offsets)]
 
 
 def orthogonal(rng, n):
@@ -71,7 +81,9 @@ class Clouds:
     """Scaling fit on the training part; training draws 1,024 of 2,048 points, a random rotation or reflection
     (positions and normals together) and 0.2 mm position jitter; inference uses 8 fixed views."""
 
-    def __init__(self, x, train, seed):
+    def __init__(self, x, train, seed, channels=None):
+        dropped = [] if channels is None else sorted(set(range(len(CHANNELS))) - set(kept_channels(channels)))
+        self.dropped = torch.as_tensor(dropped, dtype=torch.long, device=x.device)
         tr = x[torch.as_tensor(train, device=x.device)].float()
         self.scaled = torch.as_tensor(SCALED, device=x.device)
         self.mean, self.std = tr[..., self.scaled].mean((0, 1)), tr[..., self.scaled].std((0, 1)) + 1e-6
@@ -88,6 +100,7 @@ class Clouds:
         pos = x[..., POSITION] if jitter is None else x[..., POSITION] + jitter
         out[..., NORMAL] = x[..., NORMAL] @ rot.transpose(-1, -2)
         out[..., POSITION] = pos @ rot.transpose(-1, -2) / self.radius
+        out[..., self.dropped] = 0
         return out
 
     def batch(self, idx):
@@ -106,6 +119,7 @@ class Clouds:
 class Method:
     """Method 4: kinetic surface profiles on the tumour mesh, a DGCNN inside the Method 1 frame (protocol 5.4)."""
     name = 'M4'
+    ablations = 'AS'
     defaults = {'lr': 1e-3, 'epochs': 60, 'patience': 10, 'dropout': 0.3}
     grid = {f'lam{lam:g}': {'lam': lam} for lam in fusion.LAMBDAS}
 
@@ -119,7 +133,7 @@ class Method:
     def prepare(self, train, cfg, seed, device):
         if device not in self.on_device:  # move the float16 bundle once, not once per run
             self.on_device = {device: torch.as_tensor(self.feats, device=device)}
-        return Clouds(self.on_device[device], train, seed)
+        return Clouds(self.on_device[device], train, seed, cfg.get('channels'))
 
     def encoder(self, cfg):
         return DGCNN(cfg['dropout'])
