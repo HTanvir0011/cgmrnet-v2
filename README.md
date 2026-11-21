@@ -81,6 +81,16 @@ GPU models (B5, B6, Method 4) run on Kaggle from a bundle; build it after the cr
 
 Then run `kaggle/cgmrnet_v2_gpu.ipynb` with the bundle attached as `cgmrnet-v2-tensors` and unpack its `runs.zip` into `C:/BDCL/outputs`.
 
+To measure GPU speed without any patient data, build and push the synthetic timing check (random tensors with the real shapes, 1,450 synthetic patients, 2 epochs per run):
+
+```bash
+.venv/Scripts/python.exe kaggle/build_timing_kernel.py --username <kaggle user> --out <empty folder>
+```
+
+```bash
+kaggle kernels push -p <that folder> --accelerator NvidiaTeslaT4
+```
+
 Ablations (protocol section 6) add `--variant <ID>` to a Method 2 or Method 4 command, for example `--variant A1`; each writes to `runs/<model>-<ID>`.
 
 Method 4 runs the same way (`python -m cgmr.method4 --geometry …`) on Kaggle's GPUs. Both write `inner_predictions.csv` (every config and inner run, with B1's paired prediction), `selection.json` and `predictions.csv` (outer-fold test predictions).
