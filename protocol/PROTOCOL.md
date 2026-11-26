@@ -4,7 +4,7 @@
 
 **Authority:** this file overrides `protocol/DECISIONS.md`, which overrides `docs/CGMRNet_v2_CONTEXT.md`, which overrides the supplemental Kaggle context file. The shared plan doc summarises this protocol for supervisors.
 
-**Transparency:** while drafting, clinical-only logistic regression results were computed on all three trials to set the bar. No imaging-model result exists yet.
+**Transparency:** while drafting, clinical-only logistic regression results were computed on all three trials to set the bar, and refit on 2026-11-26 with the chemotherapy classes on the 1,427-patient cohort (primary C_strat 0.600 [0.561–0.639], AUC 0.707; LOTO 0.550 [0.509–0.587]). No imaging-model result exists yet.
 
 **Direction (fixed 2026-11-09):** one question — does pretreatment DCE-MRI rank pCR within a trial and receptor subtype better than the clinical model? — and one candidate claim: kinetics across the 3D tumour margin (Method 4) carry that signal. Method 1 is the frame that keeps the comparison fair and Method 2 is the voxel-level comparator; neither is a claimed contribution. v1's segmentation, SimCLR, DINOv2, distillation, few-shot and explainability work is out of scope (`DECISIONS.md`).
 
@@ -29,10 +29,10 @@
 
 | Trial | Eligible | pCR | HR+/HER2− (pCR) | HER2+ (pCR) | Triple-negative (pCR) | Subtype unknown (pCR) |
 |---|---:|---:|---:|---:|---:|---:|
-| I-SPY2 | 982 | 316 | 381 (64) | 242 (111) | 359 (141) | 0 |
-| Duke | 296 | 63 | 136 (14) | 80 (27) | 80 (22) | 0 |
-| I-SPY1 | 172 | 49 | 69 (7) | 54 (25) | 44 (15) | 5 (2) |
-| **Total** | **1,450** | **428** | | | | |
+| I-SPY2 | 980 | 316 | 381 (64) | 241 (111) | 358 (141) | 0 |
+| Duke | 277 | 63 | 119 (14) | 78 (27) | 80 (22) | 0 |
+| I-SPY1 | 170 | 49 | 67 (7) | 54 (25) | 44 (15) | 5 (2) |
+| **Total** | **1,427** | **428** | | | | |
 
 - **External cohort:** NACT-Pilot (64 patients, from MAMA-MIA). It is opened once, after gate 3.
 - **Images:** BreastDCEDL MinCrop, three phases (pre, early, late). Arrays are `(Z, 256, 256)`; voxel spacing is `(slice_thick, xy_spacing, xy_spacing)` from the metadata, because the NIfTI affines are identity. Section 7 checks it against the annotation volumes; v1 lacked that check and so made no millimetre claims.
@@ -40,6 +40,7 @@
   - MAMA-MIA automatic masks drive the main pipeline.
   - MAMA-MIA expert masks are used only for QA, robustness, H6 and S7.
   - Until MAMA-MIA is downloaded, BreastDCEDL I-SPY masks are used only to build and test code.
+  - Source (2026-11-26): the Kaggle copy `lethanhbinh2003/mama-mia-2025` of the MAMA-MIA release (unofficial; labelled MIT, but MAMA-MIA is CC BY-NC 4.0). Its clinical table agrees with ours for pCR, HR and HER2 in every one of about 1,424 matched patients. It holds the expert masks but no automatic masks; until those come from the Synapse release or from MAMA-MIA's nnU-Net, the mask source for the main pipeline is decided before the freeze (`DECISIONS.md`). Check against Synapse before submission.
 - **Clinical inputs (g_clin):** age; race (white, black); HR; HER2; HR × HER2; and five chemotherapy-class indicators mapped from MAMA-MIA agents:
   - anthracycline–taxane backbone;
   - anti-HER2;
@@ -48,12 +49,13 @@
   - other targeted.
 
   A class with zero variance in a training set is dropped for that fit.
+  MAMA-MIA records agents for I-SPY2 (all 980) and NACT-Pilot, only anti-HER2 therapy for Duke, and nothing for I-SPY1. Unrecorded classes are median-imputed per training part, so they are constant within Duke or I-SPY1 and cannot change C_strat there; within I-SPY2 the treatment arms add real signal.
 - **Excluded inputs:**
   - menopause, missing for every I-SPY1 patient, so it reveals the trial;
   - missing-value indicators, which would also reveal the trial;
   - the metadata tumour volume, which comes from annotations.
 - **Missing values:** HR and HER2 are imputed with the training-set mode. Patients with unknown subtype (5) form their own stratum.
-- **Eligibility:** pCR label plus all three phases (1,450, from the v1 audit). Mask-QA exclusions (section 7) never depend on outcome.
+- **Eligibility:** pCR label plus all three phases (1,450, from the v1 audit) and a MAMA-MIA case with an expert mask: **1,427**. The 23 without a MAMA-MIA case (19 Duke, 2 I-SPY1, 2 I-SPY2) are left out of every model (`data.load_tables`); all 23 happen to be non-pCR, so this is reported, though it follows mask availability, not outcome. Mask-QA exclusions (section 7) never depend on outcome.
 
 ---
 

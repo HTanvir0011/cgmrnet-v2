@@ -95,9 +95,14 @@ def split_plan(folds, analysis):
 
 
 def load_tables(root):
+    """The study cohort: once cgmr.mamamia has run, patients without a MAMA-MIA case (no mask) are left out of every
+    model (protocol section 2); the folds keep their assignments."""
     cohort = pd.read_csv(root / 'tables' / 'cohort.csv')
     folds = pd.read_csv(root / 'tables' / 'folds.csv')
     assert (cohort.pid.to_numpy() == folds.pid.to_numpy()).all()
+    if 'mama_mia_id' in cohort:
+        keep = cohort.mama_mia_id.notna().to_numpy()
+        cohort, folds = cohort[keep].reset_index(drop=True), folds[keep].reset_index(drop=True)
     return cohort, folds
 
 

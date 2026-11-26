@@ -97,3 +97,13 @@ The comparator roles stay covered: B5 is the published method on these data (a p
 | S6 settings | **0.7 mm and 1.5 mm remeshing, 30 smoothing steps** | The realistic alternatives; no smoothing leaves stair steps from 2–3 mm slices. |
 | Method 4 ablation grid | **Reuse the main run's most often chosen λ** (except A3) | Cuts GPU time threefold; ablations are descriptive. |
 | Kaggle accounts | **One: the project owner's own** | Kaggle's terms forbid one person having, controlling or operating more than one account; one account's weekly quota covers the estimated 70–105 GPU-hours over weeks 4–12. |
+
+## MAMA-MIA arrives (2026-11-26)
+
+| Item | Decision | Reason |
+|---|---|---|
+| Source | **Kaggle copy `lethanhbinh2003/mama-mia-2025`**, downloaded with the project owner's approval | Synapse access was still pending. The copy is unofficial and wrongly labelled MIT (MAMA-MIA is CC BY-NC 4.0), but its clinical table agrees with our labels for pCR (1,424 patients), HR (1,425) and HER2 (1,422) with zero disagreements. To check against the Synapse release before submission. |
+| Study cohort | **1,427 patients with a MAMA-MIA case** (I-SPY2 980, Duke 277, I-SPY1 170) | The 23 without one (19 Duke, 2 I-SPY1, 2 I-SPY2) have no mask. All 23 happen to be non-pCR; the exclusion follows mask availability, and pCR totals per trial are unchanged. Folds keep their assignments. |
+| Chemotherapy classes | **Filled from `nac_agent`** (I-SPY2, NACT-Pilot) and `anti_her2_neu_therapy` (Duke); I-SPY1 has none | Unrecorded classes are median-imputed per training part, so they are constant within Duke or I-SPY1 and cannot change C_strat there. |
+| B1, refit | **Primary C_strat 0.600 [0.561–0.639], AUC 0.707; LOTO 0.550 [0.509–0.587]** (was 0.533 and 0.550) | I-SPY2's treatment arms add within-subtype signal (I-SPY2 0.602). Imaging now has to beat a stronger bar. |
+| Automatic masks | **Pending** | The copy holds expert masks only. Options before the freeze: the Synapse release's automatic masks, or MAMA-MIA's nnU-Net (weights in the copy) run on Kaggle. |
