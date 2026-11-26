@@ -130,7 +130,7 @@ VARIANTS = {
     'S6': ({}, None),
     'S7': ({}, None),
 }
-INPUT_VARIANTS = {'H6', 'S6', 'S7'}  # these change only the inputs (expert masks, mesh setting) given by --geometry
+INPUT_VARIANTS = {'H6', 'S6', 'S7'}  # these change only the inputs (automatic masks, mesh setting) given by --geometry
 
 
 def rank_loss(f, y, stratum):

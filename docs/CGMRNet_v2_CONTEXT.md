@@ -1,6 +1,6 @@
 # CGMRNet v2 — project context
 
-Last updated: 2026-11-21. Start here. Authority runs `protocol/PROTOCOL.md` (the study protocol) > `protocol/DECISIONS.md` (why each choice was made) > this file > `protocol/supplemental_context_kaggle_workflow.md`. The shared plan doc for supervisors is [CGMRNet v2 Experiment Plan](https://claude.ai/artifact/9G4PJEdzByLW4FGscVU4gs).
+Last updated: 2026-11-26. Start here. Authority runs `protocol/PROTOCOL.md` (the study protocol) > `protocol/DECISIONS.md` (why each choice was made) > this file > `protocol/supplemental_context_kaggle_workflow.md`. The shared plan doc for supervisors is [CGMRNet v2 Experiment Plan](https://claude.ai/artifact/9G4PJEdzByLW4FGscVU4gs).
 
 ---
 
@@ -10,19 +10,19 @@ Last updated: 2026-11-21. Start here. Authority runs `protocol/PROTOCOL.md` (the
 
 | State | Items |
 |---|---|
-| Done | Cohort (1,450) and folds; B1; geometry pipeline and its I-SPY1 pilot; extraction of every MinCrop archive; final direction, protocol draft, decision log, plan doc |
-| Code written, tested (32 tests) and smoke-run on the I-SPY1 pilot | Method 1 frame, Method 2, Method 4; baselines B2, B3, B5, B6, B7; the B7 stability filter; radiomics; crops; gates; Kaggle bundle and notebook |
-| Waiting | MAMA-MIA masks and clinical table (Synapse: the critical path); licence check before any Kaggle upload; the professor's rejection comments; protocol freeze (end of week 3); every real run |
+| Done | Cohort and folds; MAMA-MIA clinical import (study cohort 1,427; chemotherapy classes); B1 refit; geometry pipeline and its I-SPY1 pilot; final direction, protocol draft, decision log, plan doc |
+| Code written and tested (54 tests) | Method 1 frame, Method 2, Method 4; baselines B2, B3, B5, B6, B7; the B7 stability filter; radiomics; crops; gates; ablation switches; Kaggle bundle and notebook; MAMA-MIA image loader (`mamamia.load_case`, `sources`) and the Kaggle CPU feature kernel (`kaggle/features_run.py`) |
+| Running | Feature build on Kaggle from MAMA-MIA's own images and expert masks: geometry, crops, robustness settings, radiomics, for the 1,427 and NACT-Pilot |
+| Waiting | Automatic masks (Synapse, or out-of-fold nnU-Net on Kaggle); licence check before any upload with labels; the professor's rejection comments; protocol freeze (end of week 3); every model run |
 
-Smoke runs use BreastDCEDL masks and are code tests only: nobody has read an accuracy number from an image model.
+Smoke runs use BreastDCEDL masks or synthetic cases and are code tests only: nobody has read an accuracy number from an image model.
 
 **Next steps:**
 
-1. Register on Synapse; download MAMA-MIA masks and the clinical table (chemotherapy agents).
-2. Check that MAMA-MIA masks line up with MinCrop; refit B1 with the chemotherapy classes.
-3. B8 is decided: dropped on 2026-11-21 (no public challenge code can run here within two days; see `protocol/DECISIONS.md`).
-4. End of week 3: freeze the protocol, hash it, commit it.
-5. Week 4: baselines on the real data, then gate 1.
+1. Finish the Kaggle feature build; download the zips; run the QA (spacing check, mesh QA) and the robustness ICCs.
+2. Automatic masks for the secondary analyses: the Synapse release, or MAMA-MIA's five nnU-Net fold models on Kaggle (each case from the fold that did not train on it).
+3. End of week 3: freeze the protocol, hash it, commit it.
+4. Week 4: baselines on the real data, then gate 1.
 
 ---
 
@@ -44,7 +44,8 @@ Smoke runs use BreastDCEDL masks and are code tests only: nobody has read an acc
 ## 3. Machines and software
 
 - **Laptop:** Windows 11, i7-12700H, 16 GB RAM, RTX 3050 4 GB (driver 555.97). The project venv `.venv` runs Python 3.14.6 with numpy 2.5.4, scipy 1.18.1, pandas 3.1.1, scikit-learn 1.9.1, scikit-image 0.26.0, nibabel 5.4.2, Open3D 0.20.0, PyMeshLab 2025.7.post1, PyTorch 2.15.0 (CPU build), MIRP 2.7.0 and Transformers 5.22.2 (`requirements-geom.txt` is the full freeze).
-- **Laptop jobs:** extraction, geometry, crops, radiomics, B1–B3, B7, Method 2, tests. Measured: geometry 10.6 s per patient; radiomics about 46 s per patient per worker (about 5 hours for 1,450 with 8 workers); crops 1 s per patient.
+- **Laptop jobs:** B1–B3, B7, Method 2, QA, tests. Measured on MinCrop: geometry 10.6 s per patient; radiomics about 46 s per patient per worker; crops 1 s per patient.
+- **Kaggle CPU sessions (from 2026-11-26):** geometry, crops, robustness settings and radiomics from the attached MAMA-MIA copy (`kaggle/build_features_kernel.py` writes the kernel; `kaggle/features_run.py` runs it; one zip per step). No GPU quota used.
 - **Kaggle (2 × T4, 16 GB each):** B5, B6 and Method 4 from the bundle (`cgmr.build_bundle`, `kaggle/cgmrnet_v2_gpu.ipynb`), on one account only (Kaggle forbids one person operating several).
 - **Measured on Kaggle (2026-11-21, synthetic timing check, 1,450 patients, one T4 per job; Python 3.13, PyTorch 2.11):** about 30 s per epoch for B5, 5 s for B6 and 19 s for one Method 4 config. Projected with early stopping: B5 1.7–3.3 h, B6 0.6–1.1 h, Method 4 main grid 6–13 h, Method 4 ablations and LOTO/NACT-Pilot 34–68 h; about 50–100 single-T4 hours with reruns. A 2 × T4 session counts once against the quota (21 minutes cost 0.35 h), so that is about 25–50 quota hours, under two weeks of one account's 30 h/week. Risk: the Method 4 main grid runs in one process and could pass a 12 h session at the top of the range.
 - **Not available here:** PyRadiomics (no Windows wheels, no C compiler), hence MIRP; CUDA PyTorch on the laptop (CPU build installed).
@@ -54,7 +55,7 @@ Smoke runs use BreastDCEDL masks and are code tests only: nobody has read an acc
 
 ## 4. Data facts that matter
 
-1,450 patients are eligible (pCR label and all three phases).
+1,450 patients have a pCR label and all three phases; the study cohort is the **1,427** with a MAMA-MIA case (I-SPY2 980, Duke 277, I-SPY1 170).
 
 | Trial | Patients | pCR | Slice thickness, mm (median) | In-plane pixel, mm (median) | BreastDCEDL masks |
 |---|---:|---:|---:|---:|---:|
@@ -62,11 +63,10 @@ Smoke runs use BreastDCEDL masks and are code tests only: nobody has read an acc
 | Duke | 296 | 63 | 2.0 | 0.7 | 0 |
 | I-SPY1 | 172 | 49 | 2.3 | 0.8 | 172 |
 
-- **Arrays** are `(Z, 256, 256)` with identity affines; spacing is `(slice_thick, xy_spacing, xy_spacing)` from the metadata. Checked on I-SPY1: voxel volume / `tum_vol` has median 1.000, 98% within 15%.
-- **BreastDCEDL masks are spongy enhancement masks:** only 2 of 172 I-SPY1 masks are genus 0 (median Euler characteristic −185). They are used to build and test code only; the study uses MAMA-MIA masks (automatic for the pipeline, expert for checks).
-- **Duke has no BreastDCEDL masks**, so every mask-based model waits for MAMA-MIA.
-- **MinCrop also crops in z** and truncates some tumours; masks touching a crop face are flagged.
-- **MAMA-MIA:** 1,506 cases (I-SPY1 171, I-SPY2 980, Duke 291, NACT-Pilot 64) with expert and automatic masks, chemotherapy agents and pCR; Synapse, CC-BY-NC.
+- **Study images (from 2026-11-26)** are MAMA-MIA's own NIfTI volumes: pre = first phase, early = second, late = last; slice axis (the thickest) first; a 256 × 256 in-plane window around the tumour, as MinCrop; spacing from the NIfTI header, checked against the BreastDCEDL metadata.
+- **Study masks** are MAMA-MIA's expert masks; automatic masks serve robustness, H6, S7 and the segmentation-quality table.
+- **MAMA-MIA:** 1,506 cases (I-SPY1 171, I-SPY2 980, Duke 291, NACT-Pilot 64), CC BY-NC 4.0. We use the unofficial Kaggle copy `lethanhbinh2003/mama-mia-2025` (files named `.niigz`): images, expert masks, the clinical table and five nnU-Net fold models (`kfold_splits.csv`), but no automatic masks. Its pCR, HR and HER2 agree with ours for every matched patient. NACT-Pilot keys are 10000 + case number.
+- **BreastDCEDL MinCrop** arrays are `(Z, 256, 256)` with identity affines and spongy enhancement masks (only 2 of 172 I-SPY1 masks are genus 0); Duke has none. They are used to build and test code only.
 - **Menopause** is missing for every I-SPY1 patient, so it reveals the trial: never used.
 
 ---
@@ -91,7 +91,7 @@ Smoke runs use BreastDCEDL masks and are code tests only: nobody has read an acc
 - **Primary test:** ΔC_strat of the final pipeline over B1 in pooled 5-fold nested CV (`cv_fold`, stratified by trial × subtype × pCR, seed 2026; 4 inner runs per outer fold; test = mean of inner runs). 95% CI from 2,000 bootstrap resamples within trial × subtype × pCR cells.
 - **Outcomes:** success = lower CI bound above 0 (≥ 0.03 clinically meaningful); informative null = upper bound below 0.03; otherwise a benchmark.
 - **Secondary:** LOTO (after gate 3), NACT-Pilot once, AUC, PR-AUC, calibration, decision curves (no F1-tuned thresholds), subgroups.
-- **B1 bar:** primary C_strat 0.533 [0.495–0.571], AUC 0.685; LOTO 0.550 [0.515–0.587] (held-out I-SPY2 0.549, I-SPY1 0.653, Duke 0.531). It will be refit once MAMA-MIA's chemotherapy classes arrive.
+- **B1 bar (refit 2026-11-26 with the chemotherapy classes, 1,427 patients):** primary C_strat 0.600 [0.561–0.639], AUC 0.707 (I-SPY2 0.602, I-SPY1 0.657, Duke 0.537); LOTO 0.550 [0.509–0.587], AUC 0.683.
 - **Models:** baselines B1–B7 (B4 dropped; B8 dropped in week 2); Method 1 = residual fusion `logit = g_clin + α · f_img`, α from 0, FiLM on HR/HER2, BCE + λ · within-stratum ranking loss; Method 2 = habitats + 3D shells (comparator); Method 4 = kinetic surface profiles (the claim). Method 3 and cross-attention are dropped.
 - **Gates (inner CV only):** G1 end of week 4 (B3, B5, B6 or B7 beats B1 in ≥ 3 of 5 folds); G2 end of week 7 (Method 1 with Method 2 adds ≥ 0.02 in ≥ 3 of 5 folds); G3 start of week 12 (freeze, then LOTO and NACT-Pilot).
 - **Target journal by outcome:** success with G2 → Medical Image Analysis (fallback CMIG); informative null → Radiology: Artificial Intelligence (fallback European Radiology).
@@ -107,10 +107,10 @@ It gives spacing-correct meshes and millimetre distances, true 3D peritumoral sh
 ### 7.2 Pipeline as built (`cgmr/geometry.py`, `cgmr/build_geometry.py`)
 
 1. Keep the largest face-connected component (flag a second ≥ 10%); fill enclosed cavities (the outer margin is the surface of interest).
-2. Pad by 2 voxels; scikit-image marching cubes at level 0.5 with the metadata spacing; coordinates in `(z, y, x)` mm.
+2. Pad by 2 voxels; scikit-image marching cubes at level 0.5 with the header spacing; coordinates in `(z, y, x)` mm.
 3. PyMeshLab: repair non-manifold edges and vertices, close holes, isotropic remeshing to 1.0 mm, Taubin smoothing (λ 0.5, μ −0.53, 10 steps).
 4. Curvature: own NumPy quadric fit over vertices within 5 mm. One-ring discrete estimators failed the sphere test at 1 mm edges, and MeshLab's scale-dependent quadric filter crashed on real meshes.
-5. QA per protocol section 7 (sphere test, spacing, crop truncation, watertight and edge-manifold, volume agreement, topology, second component). Pre-declared contingency: if most MAMA-MIA automatic masks are not genus 0, B7 and Method 4 use a 2 mm closing.
+5. QA per protocol section 7 (sphere test, spacing, crop truncation, watertight and edge-manifold, volume agreement, topology, second component). Pre-declared contingency: if most MAMA-MIA expert masks are not genus 0, B7 and Method 4 use a 2 mm closing.
 6. Outputs per setting: `mesh_qa.csv`, `shape_features.csv` (20 features), `shells.csv`, `surface_profiles/<key>.npz`, `habitat_inputs/<key>.npz`, `meshes/<pid>.ply`.
 
 ### 7.3 Method 4 inputs and model
@@ -119,7 +119,7 @@ It gives spacing-correct meshes and millimetre distances, true 3D peritumoral sh
 
 ### 7.4 Robustness and B7
 
-200 patients, each trial in proportion to its size (135 I-SPY2, 41 Duke, 24 I-SPY1; seed 2026). Settings varied one at a time: expert vs automatic mask, mask edge ±1 voxel (`erode1`, `dilate1`), smoothing 0 or 30 (`smooth0`, `smooth30`), remesh 0.7 or 1.5 mm (`remesh07`, `remesh15`). A shape feature enters B7 only if ICC(3,1) ≥ 0.75 under every setting (size features on a log scale). On the spongy pilot masks, 8 of 20 features passed ±1 voxel; the real list comes from MAMA-MIA masks.
+200 of the 1,427, each trial in proportion to its size (137 I-SPY2, 39 Duke, 24 I-SPY1; seed 2026). Settings varied one at a time: automatic instead of expert mask, mask edge ±1 voxel (`erode1`, `dilate1`), smoothing 0 or 30 (`smooth0`, `smooth30`), remesh 0.7 or 1.5 mm (`remesh07`, `remesh15`). A shape feature enters B7 only if ICC(3,1) ≥ 0.75 under every setting (size features on a log scale). On the spongy pilot masks, 8 of 20 features passed ±1 voxel; the real list comes from MAMA-MIA masks.
 
 ---
 
@@ -130,18 +130,20 @@ It gives spacing-correct meshes and millimetre distances, true 3D peritumoral sh
 | `common.py` | paths (laptop and Kaggle), seeding, run locking with code and protocol hashes | both |
 | `metrics.py` | tie-aware AUC, AP, C_strat, stratified bootstrap | both |
 | `data.py` | cohort, folds, split plans, robustness sample | both |
-| `mincrop.py` | MinCrop reader and file index | laptop |
-| `geometry.py`, `build_geometry.py` | meshes, QA, shape, kinetics, surface profiles, shells; settings incl. `erode1`, `dilate1` | laptop |
+| `mamamia.py` | MAMA-MIA case IDs, chemotherapy classes, label cross-check, `load_case` (phases, window, header spacing) | both |
+| `sources.py` | which patients a builder processes (study cohort or Kaggle case table) and where it reads them | both |
+| `mincrop.py` | MinCrop reader and file index (code tests) | laptop |
+| `geometry.py`, `build_geometry.py` | meshes, QA, shape, kinetics, surface profiles, shells; settings incl. `erode1`, `dilate1` | Kaggle CPU |
 | `b1_clinical.py` | B1, and the clinical model reused by B2, B3, B7 and Method 1 | both |
 | `baselines.py` | B2 (log size), B3 (LASSO on radiomics), B7 (stable shape) | laptop |
 | `robustness.py` | ICC(3,1) and B7's stable feature list | laptop |
-| `build_radiomics.py` | MIRP IBSI radiomics: 6 images × tumour and 0–5 mm shell, 1 mm isotropic | laptop |
-| `build_crops.py` | B5 slices (3 × RGB 224²) and B6 cubes (64 mm at 1 mm) | laptop |
+| `build_radiomics.py` | MIRP IBSI radiomics: 6 images × tumour and 0–5 mm shell, 1 mm isotropic | Kaggle CPU |
+| `build_crops.py` | B5 slices (3 × RGB 224²) and B6 cubes (64 mm at 1 mm) | Kaggle CPU |
 | `fusion.py` | Method 1 frame, shared training loop, nested CV, command line, ablation switches (`--variant`: A1–A5, H2–H6, S1–S7) | both |
 | `method2.py`, `method4.py` | Methods 2 and 4 | laptop, Kaggle |
 | `b5_vit.py`, `b6_resnet3d.py` | B5 (retrained BreastDCEDL ViT-B/16) and B6 (3D ResNet-10), image only | Kaggle |
 | `gates.py` | gates 1 and 2 from inner-validation predictions | laptop |
-| `build_bundle.py`, `kaggle/` | Kaggle input bundle (keys, derived tensors, code, protocol) and notebook | laptop → Kaggle |
+| `build_bundle.py`, `kaggle/` | Kaggle input bundle (keys, derived tensors, code, protocol), GPU notebook, the CPU feature kernel (`build_features_kernel.py`, `features_run.py`) | laptop → Kaggle |
 
 Every run writes `config.json` (code and protocol hashes), `inner_predictions.csv` (with B1's paired prediction), `selection.json` and `predictions.csv`. Outer-fold predictions stay unsummarised until gate 3.
 
@@ -151,7 +153,7 @@ Every run writes `config.json` (code and protocol hashes), `inner_predictions.cs
 
 | Weeks | Dates | Work | State |
 |---|---|---|---|
-| 1–3 | 9–29 Nov | MAMA-MIA, mask alignment, B1 with chemotherapy, geometry and QA for all patients, robustness, radiomics, crops, protocol freeze | code ready; B8 decided (dropped); waiting on MAMA-MIA |
+| 1–3 | 9–29 Nov | MAMA-MIA, B1 with chemotherapy, geometry and QA for all patients, robustness, radiomics, crops, protocol freeze | MAMA-MIA imported, B1 refit; features building on Kaggle; B8 dropped |
 | 4 | 30 Nov–6 Dec | Baselines B2–B7 → gate 1 | code ready |
 | 5–7 | 7–27 Dec | Method 1 with Method 2, A1–A5 → gate 2 | code ready (ablations via `--variant`) |
 | 8–10 | 28 Dec–17 Jan | Methods 2 and 4 in full, H and S ablations, representation choice | Method 4 ready |
@@ -174,8 +176,8 @@ Every run writes `config.json` (code and protocol hashes), `inner_predictions.cs
 | B7 | B1 + ICC-stable shape and curvature | Does shape alone add value? |
 | B8 | Dropped (2026-11-21): no public challenge pCR code can run here within two days; the challenge's external results are cited | — |
 | A1–A5 | Method 1 ablations: concatenation, no FiLM, λ = 0, image only, g_clin not frozen | Which parts of Method 1 matter |
-| H2–H6 | Method 2: habitats only, shells only, both, k = 2 and 4, expert masks | Which voxel regions carry signal |
-| S1–S7 | Method 4: geometry only, d = 0 only, inner rim, outer band, full, three mesh settings, expert masks | Where on the margin the signal sits |
+| H2–H6 | Method 2: habitats only, shells only, both, k = 2 and 4, automatic masks | Which voxel regions carry signal |
+| S1–S7 | Method 4: geometry only, d = 0 only, inner rim, outer band, full, three mesh settings, automatic masks | Where on the margin the signal sits |
 
 ---
 
@@ -185,10 +187,10 @@ Every run writes `config.json` (code and protocol hashes), `inner_predictions.cs
 2. Decisions use inner-CV results only. Outer-fold results stay sealed until gate 3; NACT-Pilot is opened once.
 3. Never print or read accuracy numbers from pilot runs on BreastDCEDL masks; they are code tests.
 4. Fit anything learned from data on the training part only (scalers, k-means, the clinical model, thresholds).
-5. Spacing is `(slice_thick, xy_spacing, xy_spacing)` for `(Z, H, W)` arrays; all geometry is in millimetres.
+5. Arrays have the slice axis first and spacing from the NIfTI header (MinCrop tests: `(slice_thick, xy_spacing, xy_spacing)`); all geometry is in millimetres.
 6. Never use menopause or a missing-value flag.
 7. Same folds, seeds and endpoint for every model; one change per experiment; report every pre-declared result.
-8. Patient-level files stay on the laptop. Kaggle gets only derived tensors with pseudonymous keys, in a private dataset, after the licence check.
+8. Patient-level files stay on the laptop. Kaggle feature kernels get only keys, trials and MAMA-MIA case IDs; labels and clinical values go up only in the private bundle, after the licence check. One Kaggle account only.
 9. Treat the v1 Drive folder and the backup as read-only.
 10. Commit and push only when the project owner asks.
 
@@ -198,11 +200,11 @@ Every run writes `config.json` (code and protocol hashes), `inner_predictions.cs
 
 | Risk | Early sign | Response |
 |---|---|---|
-| MAMA-MIA access is slow | No Synapse approval in week 1 | Every imaging step waits; the code is ready, so the delay moves the plan, not the design |
+| The unofficial MAMA-MIA copy differs from Synapse | Check before submission | Labels already agree; re-run the feature build from the Synapse release if files differ |
 | Imaging adds nothing within subtype | Gate 1 or 2 fails | The informative null is pre-declared and publishable |
 | Geometry or kinetics encode the trial | Trial predictable from features (AUC > 0.65) | Pre-declared 1 mm resampling and reference-normalised sensitivity analyses |
-| MAMA-MIA masks do not align with MinCrop | Shift check fails | Use MAMA-MIA's own images |
-| Spongy or fragmented automatic masks | Most not genus 0 | Pre-declared 2 mm closing for B7 and Method 4 |
+| Spongy or fragmented expert masks | Most not genus 0 | Pre-declared 2 mm closing for B7 and Method 4 |
+| No automatic masks in time | Synapse still closed and nnU-Net inference not run | Mask-source robustness, H6 and S7 reported as not done (deviation log) |
 | Kaggle GPU quota or session limits | Runs exceed 12 h sessions | B5 and B6 side by side on the two T4s; Method 4 in its own session |
 | Margin point clouds for pCR already published | Literature re-check | Reframe as the first within-subtype, multi-trial test |
 
@@ -211,10 +213,8 @@ Every run writes `config.json` (code and protocol hashes), `inner_predictions.cs
 ## 13. Open questions
 
 - What exactly did the professor's rejection say, and do they accept the informative-null outcome as a paper?
-- How many of our 296 Duke patients are among MAMA-MIA's 291 Duke cases?
-- Do MAMA-MIA masks line up with MinCrop by a pure shift?
-- Does MAMA-MIA's clinical table list chemotherapy agents for every I-SPY2 patient?
-- Do the BreastDCEDL, MAMA-MIA and TCIA licences allow derived tensors in a private Kaggle dataset?
+- Do the BreastDCEDL, MAMA-MIA and TCIA licences allow labels and derived tensors in a private Kaggle dataset? (The project owner checks.)
+- Answered 2026-11-26: 277 of our 296 Duke patients are MAMA-MIA cases; MAMA-MIA lists agents for all 980 I-SPY2 patients; MinCrop alignment no longer matters (MAMA-MIA's own images are used).
 
 ---
 

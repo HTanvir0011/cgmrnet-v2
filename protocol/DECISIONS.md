@@ -106,4 +106,18 @@ The comparator roles stay covered: B5 is the published method on these data (a p
 | Study cohort | **1,427 patients with a MAMA-MIA case** (I-SPY2 980, Duke 277, I-SPY1 170) | The 23 without one (19 Duke, 2 I-SPY1, 2 I-SPY2) have no mask. All 23 happen to be non-pCR; the exclusion follows mask availability, and pCR totals per trial are unchanged. Folds keep their assignments. |
 | Chemotherapy classes | **Filled from `nac_agent`** (I-SPY2, NACT-Pilot) and `anti_her2_neu_therapy` (Duke); I-SPY1 has none | Unrecorded classes are median-imputed per training part, so they are constant within Duke or I-SPY1 and cannot change C_strat there. |
 | B1, refit | **Primary C_strat 0.600 [0.561–0.639], AUC 0.707; LOTO 0.550 [0.509–0.587]** (was 0.533 and 0.550) | I-SPY2's treatment arms add within-subtype signal (I-SPY2 0.602). Imaging now has to beat a stronger bar. |
-| Automatic masks | **Pending** | The copy holds expert masks only. Options before the freeze: the Synapse release's automatic masks, or MAMA-MIA's nnU-Net (weights in the copy) run on Kaggle. |
+| Automatic masks | **Pending; secondary only** (see the next section) | The copy holds expert masks only. Sources: the Synapse release's automatic masks, or MAMA-MIA's five nnU-Net fold models (in the copy), each case predicted by the fold that did not train on it (`kfold_splits.csv`). |
+
+## Images, masks and Kaggle features (2026-11-26, before any image result)
+
+| Item | Decision | Reason |
+|---|---|---|
+| Images | **MAMA-MIA's own NIfTI volumes** instead of BreastDCEDL MinCrop | MAMA-MIA holds all three trials and NACT-Pilot with masks and real header spacing; MinCrop has no Duke masks and identity affines. |
+| Phases | **pre = first, early = second, late = last** | The phase files are in acquisition order. The first post-contrast phase is the usual early phase; the last gives the longest washout in every trial. |
+| Window | **Slice axis (the thickest) first; 256 x 256 in-plane around the tumour** | Same layout as MinCrop, so the geometry and crop code and their tests stay as they were. At 0.6-0.9 mm, 256 voxels leave far more than the 64 mm cube around any tumour. |
+| Main mask source | **Expert masks**; automatic masks for the mask-source robustness factor, H6, S7 and the segmentation-quality table | The question is whether 3D tumour geometry adds to clinical variables, so the main analysis should not carry segmentation error; expert masks exist for every eligible case today. Automatic masks (Synapse, or out-of-fold nnU-Net on Kaggle) then show whether the result survives a fully automatic pipeline. Protocol sections 2, 5, 6 and 7 updated; H6 and S7 now mean automatic masks. |
+| Spacing check | **NIfTI header vs BreastDCEDL `xy_spacing`, in-plane within 2% in >= 95% of patients** | The old check (mask volume vs `tum_vol`) assumed BreastDCEDL's own masks; the header now carries spacing, and a header-to-metadata mismatch is the failure that matters. |
+| Where features are built | **Kaggle CPU sessions on the attached copy** (`kaggle/features_run.py`, one zip per step) | Avoids downloading 74 GB to the laptop. Only integer keys, trials and MAMA-MIA case IDs are uploaded; no labels or clinical values. |
+| NACT-Pilot | **Features built in the same run; keys 10000 + case number** | Image features carry no outcome, so building them does not open the external cohort; its labels stay unused until G3. |
+| Robustness sample | **Drawn from the 1,427: 137 I-SPY2, 39 Duke, 24 I-SPY1** | The 135 / 41 / 24 split came from the 1,450 before the MAMA-MIA exclusion. |
+| Kaggle account | **Still one account**, a new one from 2026-11-26 at the owner's request | The owner supplied two tokens. One account's 30 GPU-hours a week covers the measured budget, and Kaggle allows one account per person. |

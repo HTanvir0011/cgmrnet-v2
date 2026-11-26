@@ -1,7 +1,7 @@
 """B3 inputs: IBSI-compliant radiomics (MIRP) of the three phases and three kinetic maps, in the tumour and in a
 0-5 mm tissue shell, after trilinear resampling to 1 mm isotropic voxels (protocol 5.1).
 
-Run: python -m cgmr.build_radiomics --trials ispy1 --mask-source breastdcedl
+Run: python -m cgmr.build_radiomics (see cgmr.sources for the patients and images)
 Writes <output-dir>/radiomics/<source>/{features.csv, log.csv, summary.json}: one row per patient, columns
 <image>_<roi>__<MIRP feature>. Morphology is computed once, from the early phase in the tumour.
 """
@@ -9,16 +9,13 @@ import logging
 import time
 import warnings
 from concurrent.futures import ProcessPoolExecutor
-from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 from scipy import ndimage
 
 from . import geometry as g
-from . import mincrop
-from .build_geometry import MASK_SOURCES
+from . import sources
 from .common import base_args, lock_run, save_json
 
 SHELL_MM = 5.0
@@ -45,17 +42,14 @@ def mirp_features(name, image, mask, families):
 
 
 def process(job):
-    row, phase_paths, mask_file = job
+    row, source = job
     logging.disable(logging.WARNING)  # MIRP logs every image; failures still reach log.csv
     warnings.filterwarnings('ignore')
     started = time.time()
     record, features = {'pid': row.pid, 'key': int(row.key), 'error': ''}, {}
     try:
-        if mask_file is None or None in phase_paths:
-            raise FileNotFoundError('mask or phase file missing from the extracted archives')
-        spacing = mincrop.spacing(row)
-        tumour, _ = g.outer_margin_mask(mincrop.binary_mask(mask_file))
-        pre, early, late = mincrop.phases(phase_paths)
+        (pre, early, late), raw, spacing = sources.load(row, source)
+        tumour, _ = g.outer_margin_mask(raw)
         maps, tissue = g.kinetic_maps(pre, early, late)
         shell = (ndimage.distance_transform_edt(~tumour, sampling=spacing) <= SHELL_MM) & ~tumour & tissue
         margin = np.ceil(SHELL_MM / np.asarray(spacing)).astype(int) + 2
@@ -76,23 +70,13 @@ def process(job):
 
 def main():
     parser = base_args(__doc__)
-    parser.add_argument('--trials', nargs='+', default=['ispy2', 'duke', 'ispy1'])
-    parser.add_argument('--mask-source', default='breastdcedl', choices=MASK_SOURCES)
-    parser.add_argument('--extracted', type=Path, default=None)
-    parser.add_argument('--limit', type=int, default=None)
-    parser.add_argument('--workers', type=int, default=8)
+    sources.add_args(parser)
     args = parser.parse_args()
-    cohort = pd.read_csv(args.output_dir / 'tables' / 'cohort.csv')
-    rows = cohort[cohort.trial.isin(args.trials)]
-    if args.mask_source == 'breastdcedl':
-        rows = rows[rows.breastdcedl_mask]
-    rows = rows.head(args.limit) if args.limit else rows
+    jobs = sources.jobs(args)
     out = args.output_dir / 'radiomics' / args.mask_source
     lock_run(out, {'step': 'build_radiomics', 'trials': args.trials, 'mask_source': args.mask_source,
-                   'patients': len(rows), 'shell_mm': SHELL_MM, 'families': FAMILIES, 'discretisation': DISCRETISATION,
+                   'patients': len(jobs), 'shell_mm': SHELL_MM, 'families': FAMILIES, 'discretisation': DISCRETISATION,
                    'resampling': '1 mm isotropic, trilinear; masks thresholded at 0.5'})
-    index = mincrop.build_index(args.extracted or args.data_root / 'extracted', cohort)
-    jobs = [(row, *mincrop.paths_for(index, row)) for row in (SimpleNamespace(**r) for r in rows.to_dict('records'))]
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         results = list(pool.map(process, jobs))
     log = pd.DataFrame([r for r, _ in results])

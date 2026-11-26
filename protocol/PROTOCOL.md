@@ -35,12 +35,16 @@
 | **Total** | **1,427** | **428** | | | | |
 
 - **External cohort:** NACT-Pilot (64 patients, from MAMA-MIA). It is opened once, after gate 3.
-- **Images:** BreastDCEDL MinCrop, three phases (pre, early, late). Arrays are `(Z, 256, 256)`; voxel spacing is `(slice_thick, xy_spacing, xy_spacing)` from the metadata, because the NIfTI affines are identity. Section 7 checks it against the annotation volumes; v1 lacked that check and so made no millimetre claims.
+- **Images:** MAMA-MIA's own NIfTI volumes (from 2026-11-26; `cgmr.mamamia.load_case`):
+  - phases: pre-contrast = the first, early = the second (first post-contrast), late = the last;
+  - the slice axis is the thickest voxel axis and comes first; each volume is cut to a 256 × 256 in-plane window centred on the tumour, as BreastDCEDL MinCrop;
+  - voxel spacing comes from the NIfTI header and is checked against the BreastDCEDL metadata (section 7);
+  - features are built in Kaggle CPU sessions from the attached copy (`kaggle/features_run.py`). Only integer keys, trials and MAMA-MIA case IDs are uploaded: no labels and no clinical values. NACT-Pilot keys are 10000 + case number.
 - **Masks:**
-  - MAMA-MIA automatic masks drive the main pipeline.
-  - MAMA-MIA expert masks are used only for QA, robustness, H6 and S7.
-  - Until MAMA-MIA is downloaded, BreastDCEDL I-SPY masks are used only to build and test code.
-  - Source (2026-11-26): the Kaggle copy `lethanhbinh2003/mama-mia-2025` of the MAMA-MIA release (unofficial; labelled MIT, but MAMA-MIA is CC BY-NC 4.0). Its clinical table agrees with ours for pCR, HR and HER2 in every one of about 1,424 matched patients. It holds the expert masks but no automatic masks; until those come from the Synapse release or from MAMA-MIA's nnU-Net, the mask source for the main pipeline is decided before the freeze (`DECISIONS.md`). Check against Synapse before submission.
+  - MAMA-MIA expert masks drive the main pipeline: every image model, B2, B3 and B7 (decided 2026-11-26, before any image result; `DECISIONS.md`).
+  - MAMA-MIA automatic masks serve the mask-source robustness check (section 7.4), H6, S7 and the segmentation-quality table (section 7.6). They come from the Synapse release or, failing that, from MAMA-MIA's nnU-Net run on Kaggle.
+  - BreastDCEDL I-SPY masks are used only to build and test code.
+  - Source (2026-11-26): the Kaggle copy `lethanhbinh2003/mama-mia-2025` of the MAMA-MIA release (unofficial; labelled MIT, but MAMA-MIA is CC BY-NC 4.0). Its clinical table agrees with ours for pCR, HR and HER2 in every one of about 1,424 matched patients. It holds the images and the expert masks, but no automatic masks. Check against Synapse before submission.
 - **Clinical inputs (g_clin):** age; race (white, black); HR; HER2; HR × HER2; and five chemotherapy-class indicators mapped from MAMA-MIA agents:
   - anthracycline–taxane backbone;
   - anti-HER2;
@@ -120,7 +124,7 @@ Here t is the trial, s the subtype, and P_ts and N_ts the pCR and non-pCR patien
 | ID | Model | Inputs | Question |
 |---|---|---|---|
 | B1 | L2 logistic regression; C ∈ {0.01, 0.1, 1, 10} by inner log loss | Clinical inputs (section 2) | The bar |
-| B2 | B1 + size | + log volume and log longest diameter from the automatic mesh | Is imaging only measuring size? |
+| B2 | B1 + size | + log volume and log longest diameter from the mesh | Is imaging only measuring size? |
 | B3 | LASSO logistic regression; C ∈ {0.01, 0.03, 0.1, 0.3, 1} by inner log loss | B1 inputs + IBSI-compliant radiomics from MIRP (pre, early, late, kinetic maps; tumour and 0–5 mm tissue shell; 1 mm trilinear resampling; 32 fixed bins for phases, bin sizes 0.1 / 0.05 / 0.1 from each map's range floor for wash-in / washout / SER; morphology once) | Standard non-deep comparator |
 | B4 | Dropped | — | v1 was never published, so it is no fair comparator |
 | B5 | BreastDCEDL ViT, retrained: Hugging Face ViT-B/16 at 224 × 224 (the published weights' architecture) from ImageNet-21k weights; lr 3e-5, ≤ 30 epochs, patience 5 | RGB of pre / early / late on the 3 largest tumour slices, one intensity scale per patient; patient score = mean slice logit; flips | Published method on the same data |
@@ -161,7 +165,7 @@ logit = g_clin(x) + α · f_img(bag | HR, HER2)
 
 ### 5.4 Method 4 — kinetic surface profiles (candidate novelty)
 
-- **Points:** 2,048 Poisson-disk points on the cleaned automatic mesh, with outward normals checked against the mask.
+- **Points:** 2,048 Poisson-disk points on the cleaned mesh, with outward normals checked against the mask.
 - **Kinetic maps:**
   - wash-in = (E − P)/P, washout = (L − E)/E, SER = (E − P)/(L − P), with v1's denominator floor (5% of the median pre-contrast tissue signal);
   - clipped to fixed ranges: wash-in [−0.5, 4], washout [−0.5, 1], SER [0, 3];
@@ -206,14 +210,14 @@ logit = g_clin(x) + α · f_img(bag | HR, HER2)
 | H3 | Shells only | Method 2 |
 | H4 | Habitats + shells | Method 2 (full) |
 | H5 | k = 2 and k = 4 | Method 2 |
-| H6 | Expert masks | Method 2 |
+| H6 | Automatic masks | Method 2 |
 | S1 | Geometry only (normals, curvature, positions) | Method 4 |
 | S2 | Kinetics at d = 0 only | Method 4 |
 | S3 | Inner rim (d = −4 to 0) | Method 4 |
 | S4 | Outer band (d = 0 to +8) | Method 4 |
 | S5 | Full profiles + geometry | Method 4 (full) |
 | S6 | S5 under three mesh settings | Method 4 |
-| S7 | S5 on expert masks | Method 4 |
+| S7 | S5 on automatic masks | Method 4 |
 
 H1 (v1 slices) is dropped together with B4.
 
@@ -221,7 +225,7 @@ H1 (v1 slices) is dropped together with B4.
 
 - **A1:** a classic fusion head (one hidden layer of 32 units) on the image embedding and the standardised clinical inputs, trained from scratch. With no separate image score, the ranking loss applies to the fused logit.
 - **A2:** the receptor code is zeroed, so FiLM cannot condition on HR/HER2. **A3:** λ fixed at 0. **A4:** no clinical offset (the image score alone). **A5:** B1's linear model starts from its fitted coefficients and trains with the image part.
-- **H2 / H3:** habitat or shell instances only. **H5:** k fixed at 2 or at 4. **H6 and S7:** geometry built from the expert masks. **S6:** geometry rebuilt with 0.7 mm remeshing, 1.5 mm remeshing and 30 smoothing steps; no smoothing is left out, because 2–3 mm slices leave stair steps.
+- **H2 / H3:** habitat or shell instances only. **H5:** k fixed at 2 or at 4. **H6 and S7:** geometry built from the automatic masks. **S6:** geometry rebuilt with 0.7 mm remeshing, 1.5 mm remeshing and 30 smoothing steps; no smoothing is left out, because 2–3 mm slices leave stair steps.
 - **S1–S4** keep the geometry channels (shape index, curvedness, normal, position) plus, in turn: no kinetics; d = 0; d = −4 to 0 with the validity flags; d = 0 to +8. The other channels are zeroed after scaling, so the network is unchanged.
 - Method 2 ablations keep the full grid. Method 4 ablations (except A3) reuse the main run's most often chosen λ, to save GPU time.
 
@@ -236,20 +240,20 @@ H1 (v1 slices) is dropped together with B4.
 2. **Clean (PyMeshLab):** repair non-manifold edges and vertices, close holes, isotropic remeshing to 1.0 mm edges, Taubin smoothing (λ = 0.5, μ = −0.53, 10 steps).
    - **Curvature:** principal curvatures from a quadric fit over all vertices within 5 mm, in each vertex's tangent frame (own NumPy implementation). One-ring discrete estimators failed the sphere test at 1 mm edges, and MeshLab's scale-dependent quadric filter crashed the process on real meshes.
    - **Topology:** real enhancement-based masks are spongy (pilot Euler characteristics −30 to −1,250). Morphological closing would fix that only by adding 5–11% volume, so tunnels are flagged, not altered.
-   - **Pre-declared contingency:** if more than half of the MAMA-MIA automatic masks are not genus 0, B7 and Method 4 use the mask after a 3D closing with a 2 mm ball; B2 volumes stay unclosed. In the pilot, only 2 of 172 BreastDCEDL I-SPY1 masks were genus 0 (median Euler characteristic −185), which is why those masks are used for code tests only.
+   - **Pre-declared contingency:** if more than half of the MAMA-MIA expert masks are not genus 0, B7 and Method 4 use the mask after a 3D closing with a 2 mm ball; B2 volumes stay unclosed. In the pilot, only 2 of 172 BreastDCEDL I-SPY1 masks were genus 0 (median Euler characteristic −185), which is why those masks are used for code tests only.
 3. **QA rules (pre-declared):**
 
 | Check | Pass rule | On failure |
 |---|---|---|
 | Synthetic sphere (r = 15 mm at spacing 2.0 × 0.7 × 0.7) | volume error < 3%, sphericity > 0.95, median mean curvature within 10% of 1/15 mm⁻¹ | fix the pipeline before patients |
-| Spacing sanity (I-SPY, BreastDCEDL masks; `tum_vol` is in mL) | median ratio of voxel volume to `tum_vol` within 1 ± 0.02, and ≥ 95% of patients within 15% | wrong spacing or axis: stop. A single outlier must touch the crop border (truncated by MinCrop), or stop |
+| Spacing sanity (NIfTI header vs BreastDCEDL `xy_spacing`; `mesh_qa.csv`) | in-plane spacing within 2% in ≥ 95% of patients | wrong axis or resampled images: stop before any model. Slice spacing vs `slice_thick` and expert-mask volume vs `tum_vol` (other annotations, in mL) are reported per trial |
 | Crop truncation | mask does not touch any crop face | flag; B7 and Method 4 reported with and without truncated cases |
 | Watertight and edge-manifold after repair | both true | repair once more; then exclude and log |
 | Volume agreement | mesh volume within 10% of voxel volume | flag; inspect in MeshLab |
 | Topology | Euler characteristic 2 | flag; keep if watertight |
 | Second component | under 10% of the main one | flag as possibly multifocal; keep the main one |
 
-4. **Robustness (200 patients; each trial in proportion to its size, 135 I-SPY2, 41 Duke, 24 I-SPY1; seed 2026):** vary one factor at a time — mask source (expert vs automatic), mask edge (±1 voxel, 6-connected), smoothing (0 or 30 steps), remesh edge (0.7 or 1.5 mm). ICC(3,1) against the default; a shape feature enters B7 only with ICC ≥ 0.75. For S6, the inner-CV C_strat must stay within ±0.02 of the default.
+4. **Robustness (200 of the 1,427 patients; each trial in proportion to its size, 137 I-SPY2, 39 Duke, 24 I-SPY1; seed 2026):** vary one factor at a time — mask source (automatic instead of expert), mask edge (±1 voxel, 6-connected), smoothing (0 or 30 steps), remesh edge (0.7 or 1.5 mm). ICC(3,1) against the default; a shape feature enters B7 only with ICC ≥ 0.75. For S6, the inner-CV C_strat must stay within ±0.02 of the default.
 5. **Trial-leakage test:** predict the trial from the kept shape features and from Method 4 embeddings. If the AUC exceeds 0.65, run a pre-declared sensitivity analysis with isotropic 1 mm resampling before meshing. Kinetic maps get the same test, and a reference-normalised variant (non-tumour tissue median and IQR in the crop) is the pre-declared sensitivity analysis.
 6. **Segmentation quality:** automatic vs expert masks as 3D Dice, HD95 and ASSD in mm, per trial. It is reported as a quality table, not a contribution.
 
@@ -257,7 +261,8 @@ H1 (v1 slices) is dropped together with B4.
 
 ## 8. Compute and data flow
 
-- **Laptop** (Windows 11, i7-12700H, 16 GB RAM, RTX 3050 4 GB): extraction, geometry, feature tables, B1, B2, B3, B7, Method 2, tests.
+- **Laptop** (Windows 11, i7-12700H, 16 GB RAM, RTX 3050 4 GB): B1, B2, B3, B7, Method 2, tests.
+- **Kaggle CPU sessions** (from 2026-11-26): geometry, robustness settings, radiomics and B5/B6 crops, built from the attached MAMA-MIA copy (section 2) and returned as zip files.
 - **Kaggle** (2 × T4, 16 GB each): Method 4, B5, B6, and repeat runs.
   - Input is a private dataset of derived tensors only: integer patient keys and no NIfTI volumes. `cgmr.build_bundle` packs the tables (IDs replaced by `k<key>`), the surface profiles, the B5/B6 crops, and the code and protocol, so Kaggle runs log the same hashes.
   - Check the licence terms of BreastDCEDL, MAMA-MIA and the TCIA sources before uploading.

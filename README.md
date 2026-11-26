@@ -10,7 +10,9 @@ Does pretreatment breast DCE-MRI predict pCR beyond receptor subtype and regimen
 | `cgmr/metrics.py` | tie-aware AUC and AP; pooled trial × subtype stratified concordance (primary endpoint); stratified bootstrap |
 | `cgmr/data.py` | cohort table, fold table, split plans (`primary`, `loto`, `external`) |
 | `cgmr/b1_clinical.py` | B1 clinical logistic regression through the split plans |
-| `cgmr/mincrop.py` | BreastDCEDL MinCrop reader: `(Z, 256, 256)` arrays, spacing from metadata |
+| `cgmr/mamamia.py` | MAMA-MIA import (case IDs, chemotherapy classes, label check) and `load_case`: pre / early / last phase, slice axis first, 256² window, header spacing |
+| `cgmr/sources.py` | the patients a builder processes (study cohort, or a Kaggle case table without labels) and where their images and masks are read |
+| `cgmr/mincrop.py` | BreastDCEDL MinCrop reader: `(Z, 256, 256)` arrays, spacing from metadata (code tests) |
 | `cgmr/geometry.py` | mask → mesh in mm, QA, shape features, curvature, kinetic maps, surface profiles, Method 2 voxel inputs |
 | `cgmr/build_geometry.py` | runs the geometry pipeline over patients in parallel |
 | `cgmr/baselines.py` | B2 (B1 + log size), B3 (LASSO on B1 + radiomics), B7 (B1 + ICC-stable shape) through B1's nested scheme |
@@ -19,7 +21,7 @@ Does pretreatment breast DCE-MRI predict pCR beyond receptor subtype and regimen
 | `cgmr/gates.py` | gates 1 and 2 from inner-validation predictions only |
 | `cgmr/build_crops.py` | B5/B6 inputs: 3 largest tumour slices as RGB 224², and a 64 mm cube at 1 mm |
 | `cgmr/b5_vit.py`, `cgmr/b6_resnet3d.py` | B5 (BreastDCEDL ViT-B/16, retrained) and B6 (3D ResNet-10), image only, in the shared loop |
-| `cgmr/build_bundle.py`, `kaggle/` | Kaggle input bundle (keys, derived tensors, code, protocol) and the GPU notebook |
+| `cgmr/build_bundle.py`, `kaggle/` | Kaggle input bundle (keys, derived tensors, code, protocol), the GPU notebook, and the CPU feature kernel (`build_features_kernel.py`, `features_run.py`) |
 | `cgmr/fusion.py` | Method 1 frame: residual fusion over frozen B1, FiLM, gated attention, ranking loss, stratum batches, nested CV |
 | `cgmr/method2.py` | Method 2: fold-wise k-means habitats + 3D shells as MIL instances |
 | `cgmr/method4.py` | Method 4: DGCNN on surface kinetic profiles, joint rotation/reflection augmentation, 8-view inference |
@@ -39,26 +41,26 @@ Does pretreatment breast DCE-MRI predict pCR beyond receptor subtype and regimen
 .venv/Scripts/python.exe -m cgmr.b1_clinical
 ```
 
+Features (geometry, crops, robustness settings, radiomics) are built on Kaggle from MAMA-MIA's own images and expert masks; the kernel carries keys, trials and MAMA-MIA case IDs only:
+
 ```bash
-.venv/Scripts/python.exe -m cgmr.build_geometry --trials ispy1 --mask-source breastdcedl
+.venv/Scripts/python.exe kaggle/build_features_kernel.py --username <kaggle user> --name main --steps geometry crops robustness --out <empty folder>
 ```
+
+```bash
+kaggle kernels push -p <that folder>
+```
+
+Unpack the zips from the kernel output into `C:/BDCL/outputs`. On the laptop the same builders run with `--mama-mia-root <folder>` (default `C:/BDCL/data/mama_mia`), or with `--mask-source breastdcedl --trials ispy1` for MinCrop code tests.
 
 ```bash
 .venv/Scripts/python.exe -m cgmr.method2 --geometry C:/BDCL/outputs/geometry/<source>_default
 ```
 
-Baselines, after geometry (default, plus the robustness settings run with `--robustness`) and radiomics:
-
-```bash
-.venv/Scripts/python.exe -m cgmr.build_geometry --robustness --setting erode1
-```
+Baselines, after geometry (default, plus the robustness settings) and radiomics:
 
 ```bash
 .venv/Scripts/python.exe -m cgmr.robustness --default C:/BDCL/outputs/geometry/<source>_default --perturbed C:/BDCL/outputs/geometry/<source>_erode1 C:/BDCL/outputs/geometry/<source>_dilate1
-```
-
-```bash
-.venv/Scripts/python.exe -m cgmr.build_radiomics --mask-source <source>
 ```
 
 ```bash
@@ -70,10 +72,6 @@ Baselines, after geometry (default, plus the robustness settings run with `--rob
 ```
 
 GPU models (B5, B6, Method 4) run on Kaggle from a bundle; build it after the crops, and upload it only after the licence check:
-
-```bash
-.venv/Scripts/python.exe -m cgmr.build_crops --mask-source <source>
-```
 
 ```bash
 .venv/Scripts/python.exe -m cgmr.build_bundle --geometry C:/BDCL/outputs/geometry/<source>_default --crops C:/BDCL/outputs/crops/<source> --bundle C:/BDCL/kaggle_bundle
@@ -95,7 +93,7 @@ Ablations (protocol section 6) add `--variant <ID>` to a Method 2 or Method 4 co
 
 Method 4 runs the same way (`python -m cgmr.method4 --geometry …`) on Kaggle's GPUs. Both write `inner_predictions.csv` (every config and inner run, with B1's paired prediction), `selection.json` and `predictions.csv` (outer-fold test predictions).
 
-Defaults: `--data-root C:/BDCL/data` (metadata, v1 audit, `extracted/`), `--output-dir C:/BDCL/outputs`. On Kaggle the defaults switch to `/kaggle/input/cgmrnet-v2-tensors` and `/kaggle/working`.
+Defaults: `--data-root C:/BDCL/data` (metadata, v1 audit, `mama_mia/`, `extracted/`), `--output-dir C:/BDCL/outputs`, `--mask-source mamamia-expert`. On Kaggle the defaults switch to `/kaggle/input/cgmrnet-v2-tensors` and `/kaggle/working`.
 
 ## Notes
 

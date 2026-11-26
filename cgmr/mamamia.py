@@ -6,10 +6,12 @@ writes tables/mama_mia_match.csv (per-patient pCR and receptor agreement) and ta
 MAMA-MIA records agents for I-SPY2 and NACT-Pilot, only anti-HER2 therapy for Duke, and nothing for I-SPY1; the
 missing classes are median-imputed per training part like any B1 input.
 """
+import gzip
 import shutil
 import zipfile
 from pathlib import Path
 
+import nibabel as nib
 import numpy as np
 import pandas as pd
 
@@ -44,6 +46,46 @@ def chemo_classes(clinical):
     duke = (clinical.dataset == 'DUKE').to_numpy()
     out.loc[duke, 'chemo_anti_her2'] = clinical.anti_her2_neu_therapy[duke]  # Duke records anti-HER2 therapy only
     return out
+
+
+WINDOW = 256  # in-plane voxels around the tumour, as BreastDCEDL MinCrop
+
+
+def read_nifti(path):
+    path = Path(path)
+    if path.name.endswith('.niigz'):  # the Kaggle copy names its gzip files '.niigz'
+        return nib.Nifti1Image.from_bytes(gzip.decompress(path.read_bytes()))
+    return nib.load(path)
+
+
+def load_case(root, case):
+    """Pre-contrast, first post-contrast and last phases with the expert mask, as arrays with the slice axis (the
+    thickest) first, cut to a 256 x 256 in-plane window around the tumour; spacing in mm from the NIfTI header."""
+    root = Path(root)
+    phases = sorted((root / 'images' / case).glob(f'{case}_*.ni*'))
+    masks = sorted((root / 'segmentations' / 'expert').glob(f'{case}.ni*'))
+    if len(phases) < 3 or not masks:
+        raise FileNotFoundError(f'{case}: {len(phases)} phases, {len(masks)} expert masks')
+    mask_img = read_nifti(masks[0])
+    zooms = np.asarray(mask_img.header.get_zooms()[:3], float)
+    axis = 2 if zooms[2] >= zooms[:2].max() - 1e-3 else int(np.argmax(zooms))
+    order = [axis] + [a for a in range(3) if a != axis]
+    mask = np.asarray(mask_img.dataobj).transpose(order) > 0.5
+    if not mask.any():
+        raise ValueError(f'{case}: empty expert mask')
+    centre = np.argwhere(mask).mean(0)
+    window = [slice(None)]
+    for n, c in zip(mask.shape[1:], centre[1:]):
+        start = int(np.clip(round(c) - WINDOW // 2, 0, max(n - WINDOW, 0)))
+        window.append(slice(start, start + WINDOW))
+    window = tuple(window)
+    images = []
+    for path in (phases[0], phases[1], phases[-1]):
+        image = np.asarray(read_nifti(path).dataobj, dtype=np.float32).transpose(order)
+        if image.shape != mask.shape:
+            raise ValueError(f'{case}: phase {path.name} shape {image.shape} differs from mask {mask.shape}')
+        images.append(image[window])
+    return tuple(images), mask[window], tuple(zooms[order])
 
 
 def unpack(archive, root):
