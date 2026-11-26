@@ -307,6 +307,16 @@ def run_nested(method, cohort, folds, analysis, grid, device, epochs=None, log=p
     return predictions, pd.concat(inner).reset_index(drop=True), selection
 
 
+def without_inputs(cohort, folds, geometry):
+    """For an input ablation (automatic masks): leaves out patients whose geometry run failed, i.e. whose automatic
+    mask found no tumour; the comparison with the expert-mask model then uses the same patients (DECISIONS)."""
+    qa = pd.read_csv(Path(geometry) / 'mesh_qa.csv')
+    failed = set(qa.key[qa.error.astype('string').fillna('').ne('')].astype(int))
+    keep = ~cohort.key.isin(failed).to_numpy()
+    return (cohort[keep].reset_index(drop=True), folds[keep].reset_index(drop=True),
+            sorted(cohort.key[~keep].astype(int).tolist()))
+
+
 def main(method):
     """Command line shared by Methods 2 and 4."""
     parser = base_args(method.__doc__)
@@ -332,13 +342,17 @@ def main(method):
     if args.trials:
         keep = cohort.trial.isin(args.trials).to_numpy()
         cohort, folds = cohort[keep].reset_index(drop=True), folds[keep].reset_index(drop=True)
+    left_out = []
+    if args.variant in INPUT_VARIANTS:
+        cohort, folds, left_out = without_inputs(cohort, folds, args.geometry)
     method.load(cohort.key.to_numpy(), args.geometry)
     name = method.name if not args.variant else f'{method.name}-{args.variant}'
     if args.variant in INPUT_VARIANTS:
         name += f'-{args.geometry.name}'
     out = args.output_dir / 'runs' / name / args.analysis
     lock_run(out, {'model': method.name, 'variant': args.variant, 'switches': switches, 'analysis': args.analysis,
-                   'geometry': str(args.geometry), 'patients': len(cohort), 'trials': args.trials, 'grid': grid,
+                   'geometry': str(args.geometry), 'patients': len(cohort), 'left_out_no_input': left_out,
+                   'trials': args.trials, 'grid': grid,
                    'defaults': method.defaults, 'max_epochs_override': args.max_epochs, 'device': args.device,
                    'torch': torch.__version__})
     predictions, inner, selection = run_nested(method, cohort, folds, args.analysis, grid, args.device, args.max_epochs,

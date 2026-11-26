@@ -107,3 +107,13 @@ def test_bundle_holds_keys_not_patient_ids(tmp_path, cohort_and_folds):
         build_bundle.build(tmp_path / 'root', tmp_path / 'geo', crops, bundle)
     tables_only = build_bundle.build(tmp_path / 'root', None, None, tmp_path / 'tables_only')
     assert tables_only['files'] == {} and (tmp_path / 'tables_only' / 'tables' / 'folds.csv').exists()
+
+
+def test_input_ablations_leave_out_patients_whose_automatic_mask_failed(tmp_path):
+    import pandas as pd
+    cohort = pd.DataFrame({'key': [1, 2, 3, 4], 'pid': list('abcd')})
+    folds = pd.DataFrame({'pid': list('abcd'), 'fold': [0, 1, 0, 1]})
+    pd.DataFrame({'key': [1, 2, 3, 4], 'error': ['', 'ValueError: empty mask', None, '']}).to_csv(
+        tmp_path / 'mesh_qa.csv', index=False)
+    kept, kept_folds, left_out = fusion.without_inputs(cohort, folds, tmp_path)
+    assert left_out == [2] and kept.key.tolist() == [1, 3, 4] and kept_folds.pid.tolist() == ['a', 'c', 'd']
