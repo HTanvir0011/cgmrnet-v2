@@ -4,7 +4,8 @@ Run: python -m cgmr.merge_geometry --base <geometry>/<folder> --patch <patch out
 A base patient whose cleaned mesh failed the manifold checks takes the patch's rows and files (mesh_qa.csv,
 shape_features.csv, shells.csv, surface_profiles/, habitat_inputs/, meshes/). Every other patch patient is a
 control: the builder is deterministic for meshes that pass, so the patch must reproduce the base, and the merge
-stops if it does not. The replaced rows and files are kept in <base>/replaced/; patches.json records the patch.
+stops if it does not, unless --accept-gaps (controls keep their base values; the gaps by file go into the record).
+The replaced rows and files are kept in <base>/replaced/; patches.json records the patch.
 """
 import argparse
 import json
@@ -60,7 +61,7 @@ def read(path):
         return pd.DataFrame(columns=['key'])
 
 
-def merge(base, patch):
+def merge(base, patch, accept_gaps=False):
     base, patch = Path(base), Path(patch)
     names = ('mesh_qa.csv', 'shape_features.csv', 'shells.csv')
     tables, patched = {n: read(base / n) for n in names}, {n: read(patch / n) for n in names}
@@ -72,14 +73,13 @@ def merge(base, patch):
     gaps = {}
     for key in controls:
         pid = qa.pid[qa.key == key].iloc[0]
-        gaps[key] = max([row_gap(tables[n], patched[n], key) for n in ('mesh_qa.csv', 'shape_features.csv', 'shells.csv')] +
-                        [npz_gap(base / sub / f'{key}.npz', patch / sub / f'{key}.npz')
-                         for sub in ('surface_profiles', 'habitat_inputs')])
-        if not (base / 'meshes' / f'{pid}.ply').exists():
-            gaps[key] = np.inf
-    differ = {k: v for k, v in gaps.items() if not v <= TOLERANCE}
-    if differ:
-        raise SystemExit(f'the patch does not reproduce {len(differ)} control patients (relative gap): {differ}')
+        gaps[key] = {n: row_gap(tables[n], patched[n], key) for n in names}
+        gaps[key].update({sub: npz_gap(base / sub / f'{key}.npz', patch / sub / f'{key}.npz')
+                          for sub in ('surface_profiles', 'habitat_inputs')})
+        gaps[key]['mesh'] = 0.0 if (base / 'meshes' / f'{pid}.ply').exists() else np.inf
+    differ = {k: v for k, v in gaps.items() if not max(v.values()) <= TOLERANCE}
+    if differ and not accept_gaps:
+        raise SystemExit(f'the patch does not reproduce {len(differ)} control patients (relative gap by file): {differ}')
     kept = base / 'replaced'
     for sub in ('surface_profiles', 'habitat_inputs', 'meshes'):
         (kept / sub).mkdir(parents=True, exist_ok=True)
@@ -100,7 +100,9 @@ def merge(base, patch):
     new_qa = pd.read_csv(base / 'mesh_qa.csv')
     record = {'merged': time.strftime('%Y-%m-%dT%H:%M:%S'), 'patch': str(patch),
               'patch_config': json.loads((patch / 'config.json').read_text()) if (patch / 'config.json').exists() else None,
-              'replaced': replace, 'controls': controls, 'control_max_gap': max(gaps.values(), default=0.0),
+              'replaced': replace, 'controls': controls,
+              'control_max_gap': max((max(v.values()) for v in gaps.values()), default=0.0),
+              'accepted_control_gaps': {str(k): v for k, v in differ.items()},
               'excluded_shape': sorted(new_qa.key[new_qa.excluded_shape.fillna(False).astype(bool)].astype(int).tolist()),
               'still_failing_manifold': sorted(failing(new_qa))}
     history = json.loads((base / 'patches.json').read_text()) if (base / 'patches.json').exists() else []
@@ -112,8 +114,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', type=Path, required=True)
     parser.add_argument('--patch', type=Path, required=True)
+    parser.add_argument('--accept-gaps', action='store_true',
+                        help='merge although controls differ (run-to-run mesh noise); the gaps go into patches.json')
     args = parser.parse_args()
-    record = merge(args.base, args.patch)
+    record = merge(args.base, args.patch, args.accept_gaps)
     print(f"{args.base.name}: replaced {len(record['replaced'])}, controls {len(record['controls'])} "
           f"(max gap {record['control_max_gap']:.2g}), excluded from shape {record['excluded_shape']}, "
           f"still failing {record['still_failing_manifold']}")

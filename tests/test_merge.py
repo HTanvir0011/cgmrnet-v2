@@ -52,3 +52,7 @@ def test_merge_stops_when_a_control_differs(tmp_path):
     with pytest.raises(SystemExit, match='control'):
         merge(base, patch)
     assert pd.read_csv(base / 'mesh_qa.csv').vol_err_pct.tolist() == [1, 4]  # nothing was written
+    record = merge(base, patch, accept_gaps=True)
+    assert record['replaced'] == [1] and set(record['accepted_control_gaps']) == {'4'}
+    assert record['accepted_control_gaps']['4']['shape_features.csv'] == pytest.approx(0.5 / 400 * 100)
+    assert pd.read_csv(base / 'mesh_qa.csv').vol_err_pct.tolist() == [1.5, 4]  # the control keeps its base values
