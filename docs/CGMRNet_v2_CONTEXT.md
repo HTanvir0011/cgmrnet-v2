@@ -12,15 +12,15 @@ Last updated: 2026-11-26. Start here. Authority runs `protocol/PROTOCOL.md` (the
 |---|---|
 | Done | Cohort and folds; MAMA-MIA clinical import (study cohort 1,427; chemotherapy classes); B1 refit; geometry pipeline and its I-SPY1 pilot; final direction, protocol draft, decision log, plan doc |
 | Code written and tested (54 tests) | Method 1 frame, Method 2, Method 4; baselines B2, B3, B5, B6, B7; the B7 stability filter; radiomics; crops; gates; ablation switches; Kaggle bundle and notebook; MAMA-MIA image loader (`mamamia.load_case`, `sources`) and the Kaggle CPU feature kernel (`kaggle/features_run.py`) |
-| Running | Feature build on Kaggle from MAMA-MIA's own images and expert masks: geometry, crops, robustness settings, radiomics, for the 1,427 and NACT-Pilot |
-| Waiting | Automatic masks (Synapse, or out-of-fold nnU-Net on Kaggle); licence check before any upload with labels; the professor's rejection comments; protocol freeze (end of week 3); every model run |
+| Running on Kaggle (account masudhasansakib, from 2026-11-26) | `cgmrnet-v2-features-radiomics` and `cgmrnet-v2-features-geometry` (geometry, crops, robustness settings, and the 2 mm closed versions) for the 1,427 and NACT-Pilot, on CPU; `cgmrnet-v2-automatic-masks`: out-of-fold nnU-Net masks for all 1,506 MAMA-MIA cases on 2 × T4 |
+| Waiting | Geometry from the automatic masks (`--steps auto auto_closed`, after the masks); QA (`cgmr.qa`) and robustness ICCs; licence check before any upload with labels; the professor's rejection comments; protocol freeze (end of week 3); every model run |
 
 Smoke runs use BreastDCEDL masks or synthetic cases and are code tests only: nobody has read an accuracy number from an image model.
 
 **Next steps:**
 
-1. Finish the Kaggle feature build; download the zips; run the QA (spacing check, mesh QA) and the robustness ICCs.
-2. Automatic masks for the secondary analyses: the Synapse release, or MAMA-MIA's five nnU-Net fold models on Kaggle (each case from the fold that did not train on it).
+1. When the automatic masks finish, run the `auto` and `auto_closed` geometry steps on Kaggle with that kernel attached (`--kernel-sources masudhasansakib/cgmrnet-v2-automatic-masks`).
+2. Download the zips into `C:\BDCL\outputs`; run `cgmr.qa` (spacing rule, topology contingency) and `cgmr.robustness` (B7's stable list, all perturbations including mask source).
 3. End of week 3: freeze the protocol, hash it, commit it.
 4. Week 4: baselines on the real data, then gate 1.
 
@@ -64,7 +64,8 @@ Smoke runs use BreastDCEDL masks or synthetic cases and are code tests only: nob
 | I-SPY1 | 172 | 49 | 2.3 | 0.8 | 172 |
 
 - **Study images (from 2026-11-26)** are MAMA-MIA's own NIfTI volumes: pre = first phase, early = second, late = last; slice axis (the thickest) first; a 256 × 256 in-plane window around the tumour, as MinCrop; spacing from the NIfTI header, checked against the BreastDCEDL metadata.
-- **Study masks** are MAMA-MIA's expert masks; automatic masks serve robustness, H6, S7 and the segmentation-quality table.
+- **Study masks** are MAMA-MIA's expert masks; automatic masks serve robustness, H6, S7 and the segmentation-quality table. The automatic masks come from MAMA-MIA's five nnU-Net fold models run out of fold (first post-contrast phase, no mirroring), cut to the expert window. MAMA-MIA's own "preliminary automatic segmentations" are not used: experts rated them and they agree with the expert masks at median Dice 0.90.
+- **Topology:** in the smoke run all 7 expert masks were not genus 0, so the pre-declared 2 mm closing (`--close-mm 2`, folders `*_close2`) is built for all patients; `cgmr.qa` reads the rule from the full run.
 - **MAMA-MIA:** 1,506 cases (I-SPY1 171, I-SPY2 980, Duke 291, NACT-Pilot 64), CC BY-NC 4.0. We use the unofficial Kaggle copy `lethanhbinh2003/mama-mia-2025` (files named `.niigz`): images, expert masks, the clinical table and five nnU-Net fold models (`kfold_splits.csv`), but no automatic masks. Its pCR, HR and HER2 agree with ours for every matched patient. NACT-Pilot keys are 10000 + case number.
 - **BreastDCEDL MinCrop** arrays are `(Z, 256, 256)` with identity affines and spongy enhancement masks (only 2 of 172 I-SPY1 masks are genus 0); Duke has none. They are used to build and test code only.
 - **Menopause** is missing for every I-SPY1 patient, so it reveals the trial: never used.
@@ -136,14 +137,15 @@ It gives spacing-correct meshes and millimetre distances, true 3D peritumoral sh
 | `geometry.py`, `build_geometry.py` | meshes, QA, shape, kinetics, surface profiles, shells; settings incl. `erode1`, `dilate1` | Kaggle CPU |
 | `b1_clinical.py` | B1, and the clinical model reused by B2, B3, B7 and Method 1 | both |
 | `baselines.py` | B2 (log size), B3 (LASSO on radiomics), B7 (stable shape) | laptop |
-| `robustness.py` | ICC(3,1) and B7's stable feature list | laptop |
+| `robustness.py` | ICC(3,1) over the 200-patient sample and B7's stable feature list | laptop |
+| `qa.py` | the pre-declared QA rules on a geometry folder (spacing check, topology contingency, errors, truncation) | laptop |
 | `build_radiomics.py` | MIRP IBSI radiomics: 6 images × tumour and 0–5 mm shell, 1 mm isotropic | Kaggle CPU |
 | `build_crops.py` | B5 slices (3 × RGB 224²) and B6 cubes (64 mm at 1 mm) | Kaggle CPU |
 | `fusion.py` | Method 1 frame, shared training loop, nested CV, command line, ablation switches (`--variant`: A1–A5, H2–H6, S1–S7) | both |
 | `method2.py`, `method4.py` | Methods 2 and 4 | laptop, Kaggle |
 | `b5_vit.py`, `b6_resnet3d.py` | B5 (retrained BreastDCEDL ViT-B/16) and B6 (3D ResNet-10), image only | Kaggle |
 | `gates.py` | gates 1 and 2 from inner-validation predictions | laptop |
-| `build_bundle.py`, `kaggle/` | Kaggle input bundle (keys, derived tensors, code, protocol), GPU notebook, the CPU feature kernel (`build_features_kernel.py`, `features_run.py`) | laptop → Kaggle |
+| `build_bundle.py`, `kaggle/` | Kaggle input bundle (keys, derived tensors, code, protocol), GPU notebook, the CPU feature kernel (`build_features_kernel.py`, `features_run.py`), the automatic-mask kernel (`build_nnunet_kernel.py`, `nnunet_run.py`) | laptop → Kaggle |
 
 Every run writes `config.json` (code and protocol hashes), `inner_predictions.csv` (with B1's paired prediction), `selection.json` and `predictions.csv`. Outer-fold predictions stay unsummarised until gate 3.
 
