@@ -169,3 +169,19 @@ Kaggle CPU runs on masudhasansakib, all 1,427 study patients and the 64 NACT-Pil
 | Runs | **B2, B3 and B7 on the laptop** under protocol v1.1 (frozen stamp checked by every run; commit d6f2fc1). B2 imputes 2 patients (keys 269 and 333, no unclosed shape row), B7 one (key 427) | Week 4 of the plan. B5, B6 and B9 follow on Kaggle. |
 | G1 | **Go:** B7 beats B1 in 5 of 5 outer splits (mean inner dC_strat +0.059), B3 in 5 of 5 (+0.033) | The pre-declared rule needs one imaging baseline above B1 in at least 3 of 5 splits. |
 | Size | **B2, size alone, gives +0.061 (5 of 5)**, as much as B7 | So far the within-subtype imaging signal is mostly tumour size. B2's row already asks "is imaging only measuring size?"; Methods 2 and 4 and E1 are read against B2 as well as B1, as the protocol's baseline table lays out. No rule changes: this is a result. |
+
+## Gate 2 (2026-11-27, inner-validation predictions only)
+
+| Item | Result or decision | Reason |
+|---|---|---|
+| Run | **Method 2 (Method 1 frame, habitat and shell bags) on the laptop**, unclosed geometry as 7.2 says; 9 configs x 20 runs in 14 minutes; protocol v1.1 stamp checked (commit 88d3b01) | Weeks 5-7 of the plan, started early because gate 1 was a go. |
+| G2 | **Go, at the threshold:** dC_strat over B1 >= 0.02 in 3 of 5 outer splits (0.010, 0.029, 0.020 just below, 0.033, 0.040; mean +0.026). Chosen configs: lambda 0 in 3 splits, 0.5 in 2; k 2 or 4 | The pre-declared rule; the methods-paper route stays open. |
+| Against size | **Method 2 is below B2 in every split** (by 0.024-0.045; B2 inner C_strat 0.647-0.666 vs Method 2's 0.610-0.638) | By design Method 2 sees no absolute size: its descriptors are fractions and map statistics, and attention pooling averages instances; Method 4 also scales positions by the RMS radius. Size is the strongest within-subtype signal so far, so the question that matters is whether these methods add to size. E1, pre-registered in v1.1 before any result, answers it: its components include B7, whose stable list holds volume and the diameters. No rule changes. |
+
+## B9 and an interim E1 (2026-11-27, inner-validation predictions only)
+
+| Item | Result or decision | Reason |
+|---|---|---|
+| B9 embeddings | **1,491 patients, 0 errors, 34.5 min on a Kaggle T4** (`taksimulhasandip/cgmrnet-v2-b9-mri-core`, commit 88d3b01). MRI-CORE commit 0f4f452; weights 435,830,190 bytes, SHA-256 0ca90aeba09568f2e10a2e9851d2f2e22b21796067f5dfc7d65548e1a3078276, downloaded 2026-11-26T21:44Z. Seed probe gap 0.0: every transformer block came from the checkpoint. Stored in `outputs/foundation/mri-core/` | The fallback rule did not apply. |
+| B9 | **dC_strat over B1 > 0 in 4 of 5 splits, but small** (0.010, 0.003, 0.018, -0.003, 0.030; mean +0.012). G1 stays a go; B5 and B6 still missing | A general MRI representation, frozen, carries little within-subtype signal here: less than radiomics (+0.033) and far less than size (+0.061). |
+| Interim E1 | **Run on the 4 components so far (B3, B7, B9, M2; B5, B6, M4 missing).** Cross-fitted inner C_strat 0.663 on average vs B2's 0.655: above B2 in 4 of 5 splits (-0.008, +0.010, +0.016, +0.014, +0.012). Weights lean on B7 (0.26-0.33), then Method 2 (0.08-0.31) | A first hint that something adds to size, about 0.01 and inner only, so a hint, not a result. `runs/E1/primary` is overwritten when the missing components exist. |
