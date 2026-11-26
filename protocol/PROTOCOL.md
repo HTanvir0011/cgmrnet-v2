@@ -1,10 +1,10 @@
 # CGMRNet v2 — study protocol
 
-**Status:** draft v0.9, written 2026-11-08, direction fixed 2026-11-09, not yet frozen. It freezes at the end of Phase 1, before any image model is trained. Freezing writes its SHA-256 to `protocol/PROTOCOL.sha256`. After that, changes go only into the deviation log (section 12), with date and reason.
+**Status:** draft v0.9, written 2026-11-08, direction fixed 2026-11-09, not yet frozen. It freezes at the end of Phase 1, before any image model is trained. Freezing writes its SHA-256 (of the file with LF line endings, as committed) to `protocol/PROTOCOL.sha256`. After that, changes go only into the deviation log (section 12), with date and reason.
 
 **Authority:** this file overrides `protocol/DECISIONS.md`, which overrides `docs/CGMRNet_v2_CONTEXT.md`, which overrides the supplemental Kaggle context file. The shared plan doc summarises this protocol for supervisors.
 
-**Transparency:** while drafting, clinical-only logistic regression results were computed on all three trials to set the bar, and refit on 2026-11-26 with the chemotherapy classes on the 1,427-patient cohort (primary C_strat 0.600 [0.561–0.639], AUC 0.707; LOTO 0.550 [0.509–0.587]). No imaging-model result exists yet.
+**Transparency:** while drafting, clinical-only logistic regression results were computed on all three trials to set the bar, and refit on 2026-11-26 with the chemotherapy classes on the 1,427-patient cohort (primary C_strat 0.600 [0.561–0.639], AUC 0.707; LOTO 0.550 [0.509–0.587]). No imaging-model result exists yet. Before freezing, the feature QA (section 7.3), B7's stable list (section 7.4) and the segmentation-quality table (section 7.6) were computed on 2026-11-27; none of them uses pCR labels.
 
 **Direction (fixed 2026-11-09):** one question — does pretreatment DCE-MRI rank pCR within a trial and receptor subtype better than the clinical model? — and one candidate claim: kinetics across the 3D tumour margin (Method 4) carry that signal. Method 1 is the frame that keeps the comparison fair and Method 2 is the voxel-level comparator; neither is a claimed contribution. v1's segmentation, SimCLR, DINOv2, distillation, few-shot and explainability work is out of scope (`DECISIONS.md`).
 
@@ -21,7 +21,7 @@
 
 - **v1** (supervisor report, 2026-10-10; 980 I-SPY patients, 3 × 3 nested CV): clinical logistic regression mean fold AUC 0.689; MRI + clinical MIL 0.674; SimCLR-initialised fused MIL 0.578; MRI-only MIL 0.498.
 - **MAMA-MIA challenge, Task 2** (arXiv 2603.01250): image-only models trained on these four collections reached AUC 0.46–0.57 (top three teams) at three unseen European centres. The organisers ran no clinical baseline and no subtype analysis.
-- **B1 here:** pooled AUC 0.685 but C_strat 0.533. Nearly all clinical signal is subtype, so what imaging adds within a subtype is the open question.
+- **B1 here:** on the 1,427 patients, pooled AUC 0.707 but C_strat 0.600 (0.533 before the chemotherapy classes were added). Most clinical signal is subtype and, in I-SPY2, treatment arm, so what imaging adds within a subtype is the open question.
 
 ---
 
@@ -71,12 +71,12 @@ All analyses share one fold table, `tables/folds.csv` (`pid, trial, cv_fold`). `
 |---|---|---|---|
 | Primary (internal) | 5 folds; test = `cv_fold` f | 4 runs, each validating on one other fold | H1, ablations, model selection |
 | LOTO (generalisation) | 3 trials; test = one trial | 5 runs, validating on `cv_fold` r inside the training trials | H2, for the final pipeline and B1; run after gate 3 |
-| External | train on all 1,450 | 5 runs, validating on `cv_fold` r | NACT-Pilot, once |
+| External | train on all 1,427 | 5 runs, validating on `cv_fold` r | NACT-Pilot, once |
 
-- **Inner runs:** each trains on its training part and early-stops on validation loss. The seed is the run index. Test predictions are the mean over inner runs (an ensemble).
-- **Selection:** true nested CV. For each outer split, choose among the pre-declared grids using that split's pooled inner-validation C_strat only. The external model is chosen from the external analysis's inner results.
+- **Inner runs:** each trains on its training part and early-stops on validation loss. The seed is the inner run's validation fold r (it also seeds batch sampling, k-means and point subsets). Test predictions are the mean over inner runs (an ensemble).
+- **Selection:** true nested CV. For each outer split, the image models choose among their pre-declared grids using that split's pooled inner-validation C_strat only; the logistic models (B1, B2, B3, B7 and g_clin) choose C by pooled inner log loss (section 5.1). The external model is chosen from the external analysis's inner results.
 - **Fit on training data only:** anything learned from data (scalers, habitat k-means, the clinical model, thresholds) is fit on the run's training part.
-- **Why pooled CV is primary and LOTO secondary:** I-SPY2 holds 92% of the within-stratum pairs (65,567 of 71,582), but its LOTO training set is only 468 patients (I-SPY1 + Duke). A LOTO-only primary would mostly test a model trained on 468 patients. Pooled CV answers H1 at full power; LOTO answers H2.
+- **Why pooled CV is primary and LOTO secondary:** I-SPY2 holds 92% of the within-stratum pairs (65,315 of 71,024), but its LOTO training set is only 447 patients (I-SPY1 + Duke). A LOTO-only primary would mostly test a model trained on 447 patients. Pooled CV answers H1 at full power; LOTO answers H2.
 - **Data exposure:** v1 trained and tested models on all 1,450 patients (classification splits 1,087 / 145 / 218) and opened its test exports. Internal CV and LOTO therefore re-use explored data for new models; NACT-Pilot is the only untouched cohort. The MAMA-MIA challenge's private test centres cannot serve as external data: they withhold subtype and clinical variables at test time, so C_strat cannot be computed there.
 
 ---
@@ -129,7 +129,7 @@ Here t is the trial, s the subtype, and P_ts and N_ts the pCR and non-pCR patien
 | B4 | Dropped | — | v1 was never published, so it is no fair comparator |
 | B5 | BreastDCEDL ViT, retrained: Hugging Face ViT-B/16 at 224 × 224 (the published weights' architecture) from ImageNet-21k weights; lr 3e-5, ≤ 30 epochs, patience 5 | RGB of pre / early / late on the 3 largest tumour slices, one intensity scale per patient; patient score = mean slice logit; flips | Published method on the same data |
 | B6 | 3D ResNet-10 from scratch (GroupNorm, 64–512 channels); lr 3e-4, ≤ 60 epochs, patience 10 | 64 mm cube at 1 mm around the tumour's centre of mass, 3 phases on one intensity scale per patient; flips on 3 axes, ±10% intensity | Why not plain 3D? |
-| B7 | B1 + shape | + mesh shape and curvature features with ICC(3,1) ≥ 0.75 under every perturbation (section 7.4); size features on a log scale | Does shape alone add value? |
+| B7 | B1 + shape | + the 10 mesh shape features with ICC(3,1) ≥ 0.75 under every perturbation (section 7.4), from the closed geometry (section 7.2); size features on a log scale | Does shape alone add value? |
 | B8 | Dropped on 2026-11-21 under the week-2 rule (decided before any result) | — | No public challenge pCR code can run in this study within two days: FME's licence bars cloud use and redistribution and its final configurations are unpublished; the other top teams' code is gone or unlicensed. The challenge's external results are cited instead (`DECISIONS.md`) |
 
 B2, B3 and B7 run through B1's nested scheme with the extra columns. A patient without imaging features keeps B1's inputs, with the imaging columns median-imputed from the training part, so every baseline stays paired with B1 on all patients.
@@ -156,12 +156,12 @@ logit = g_clin(x) + α · f_img(bag | HR, HER2)
 
 - **Locally, per patient:**
   - up to 4,096 random tumour voxels with wash-in, washout and SER;
-  - 3D shells at 0–3, 3–6 and 6–10 mm from a distance transform at the metadata spacing, restricted to tissue voxels.
+  - 3D shells at 0–3, 3–6 and 6–10 mm from a distance transform at the header spacing (section 2), restricted to tissue voxels.
 - **Per run:**
   - fit k-means (k ∈ {2, 3, 4}) on 512 voxels from each training patient, on maps standardised with those voxels' mean and SD; habitats are ordered by centroid wash-in;
   - each habitat or shell becomes an instance described by 16 values: fraction, plus mean, SD, p10, p50 and p90 of the three maps;
   - add a one-hot instance type; the scaler is fit on the training part.
-- **Encoder:** per-instance MLP (16 → 64 → 64), FiLM, gated attention pooling → f_img.
+- **Encoder:** per-instance MLP (the 16 values plus the one-hot instance type → 64 → 64), FiLM, gated attention pooling → f_img.
 
 ### 5.4 Method 4 — kinetic surface profiles (candidate novelty)
 
@@ -188,7 +188,7 @@ logit = g_clin(x) + α · f_img(bag | HR, HER2)
 
 - **Both:** concatenate the Method 2 and Method 4 patient embeddings. Nothing more elaborate is tried: core-to-margin cross-attention and Method 3 (conformal prediction) were dropped on 2026-11-09 to keep one claim.
 
-### 5.6 Training defaults (may change before freeze, not after)
+### 5.6 Training defaults (fixed at the freeze)
 
 - AdamW with weight decay 1e-4; learning rate 1e-3 for Methods 2 and 4.
 - Max epochs and patience: 100 / 15 for Method 2, 60 / 10 for Method 4.
@@ -221,13 +221,13 @@ logit = g_clin(x) + α · f_img(bag | HR, HER2)
 
 H1 (v1 slices) is dropped together with B4.
 
-**How each ablation runs** (`--variant <ID>`, outputs in `runs/<model>-<ID>`; same folds, nested CV and paired B1 as the main runs):
+**How each ablation runs** (`--variant <ID>`, outputs in `runs/<model>-<ID>`, plus the geometry name for H6, S6 and S7; H4 and S5 are the main runs, and H5 runs as `H5-k2` and `H5-k4`; same folds, nested CV and paired B1 as the main runs):
 
 - **A1:** a classic fusion head (one hidden layer of 32 units) on the image embedding and the standardised clinical inputs, trained from scratch. With no separate image score, the ranking loss applies to the fused logit.
 - **A2:** the receptor code is zeroed, so FiLM cannot condition on HR/HER2. **A3:** λ fixed at 0. **A4:** no clinical offset (the image score alone). **A5:** B1's linear model starts from its fitted coefficients and trains with the image part.
 - **H2 / H3:** habitat or shell instances only. **H5:** k fixed at 2 or at 4. **H6 and S7:** geometry built from the automatic masks; a patient whose automatic mask is empty in the expert window (no tumour found) is left out of the ablation, and the comparison with the expert-mask model uses the same patients. **S6:** geometry rebuilt with 0.7 mm remeshing, 1.5 mm remeshing and 30 smoothing steps; no smoothing is left out, because 2–3 mm slices leave stair steps.
 - **S1–S4** keep the geometry channels (shape index, curvedness, normal, position) plus, in turn: no kinetics; d = 0; d = −4 to 0 with the validity flags; d = 0 to +8. The other channels are zeroed after scaling, so the network is unchanged.
-- Method 2 ablations keep the full grid. Method 4 ablations (except A3) reuse the main run's most often chosen λ, to save GPU time.
+- Method 2 ablations keep the full grid. Method 4 ablations (except A3) reuse the main run's most often chosen λ over the 5 outer folds (a tie goes to the one chosen in the earliest fold), to save GPU time.
 
 ---
 
@@ -236,11 +236,12 @@ H1 (v1 slices) is dropped together with B4.
 1. **Mesh:**
    - Keep the largest face-connected component, the connectivity marching cubes uses (flag the case if the second is ≥ 10% of the first).
    - Fill enclosed cavities: the outer margin is the surface of interest.
-   - Pad by 2 voxels, run marching cubes at level 0.5 with the metadata spacing, then undo the padding. Coordinates stay in `(z, y, x)` mm.
+   - Pad by 2 voxels, run marching cubes at level 0.5 with the header spacing, then undo the padding. Coordinates stay in `(z, y, x)` mm.
 2. **Clean (PyMeshLab):** repair non-manifold edges and vertices, close holes, isotropic remeshing to 1.0 mm edges, Taubin smoothing (λ = 0.5, μ = −0.53, 10 steps).
    - **Curvature:** principal curvatures from a quadric fit over all vertices within 5 mm, in each vertex's tangent frame (own NumPy implementation). One-ring discrete estimators failed the sphere test at 1 mm edges, and MeshLab's scale-dependent quadric filter crashed the process on real meshes.
    - **Topology:** real enhancement-based masks are spongy (pilot Euler characteristics −30 to −1,250). Morphological closing would fix that only by adding 5–11% volume, so tunnels are flagged, not altered.
    - **Pre-declared contingency:** if more than half of the MAMA-MIA expert masks are not genus 0, B7 and Method 4 use the mask after a 3D closing with a 2 mm ball (after any robustness edge move, before the largest component is kept and cavities filled; `--close-mm 2`); B2 volumes stay unclosed. In the pilot, only 2 of 172 BreastDCEDL I-SPY1 masks were genus 0 (median Euler characteristic −185), which is why those masks are used for code tests only.
+   - **Contingency outcome (2026-11-27): it applies.** 87.7% of the 1,427 expert masks are not genus 0 (72.7% after the closing, which cannot bridge gaps across 2–3 mm slices; such meshes are kept if watertight). B7, the ICCs and Method 4 with S6 and S7 use the closed geometry (`geometry/<source>_<setting>_close2`); B2, Method 2 and H6 use the unclosed one.
 3. **QA rules (pre-declared):**
 
 | Check | Pass rule | On failure |
@@ -253,7 +254,10 @@ H1 (v1 slices) is dropped together with B4.
 | Topology | Euler characteristic 2 | flag; keep if watertight |
 | Second component | under 10% of the main one | flag as possibly multifocal; keep the main one |
 
-4. **Robustness (200 of the 1,427 patients; each trial in proportion to its size, 137 I-SPY2, 39 Duke, 24 I-SPY1; seed 2026):** vary one factor at a time — mask source (automatic instead of expert), mask edge (±1 voxel, 6-connected), smoothing (0 or 30 steps), remesh edge (0.7 or 1.5 mm). ICC(3,1) against the default; a shape feature enters B7 only with ICC ≥ 0.75. For S6, the inner-CV C_strat must stay within ±0.02 of the default.
+   **QA outcome (2026-11-27, 1,427 study patients, no labels used):** 0 build errors in any geometry. Spacing sanity passes (1,391 of 1,427, 97.5%; the 36 outliers have non-square pixels, and the header is used). Slice spacing comes from the header: Duke's is half of BreastDCEDL's `slice_thick`, and mask volumes confirm the header. In the closed expert geometry 22 meshes needed the second repair and 1 is excluded from the shape analyses; 4 masks touch a crop face. Two automatic masks are empty (section 6, H6 and S7). Details: `DECISIONS.md`.
+
+4. **Robustness (200 of the 1,427 patients; each trial in proportion to its size, 137 I-SPY2, 39 Duke, 24 I-SPY1; seed 2026):** vary one factor at a time — mask source (automatic instead of expert), mask edge (±1 voxel, 6-connected), smoothing (0 or 30 steps), remesh edge (0.7 or 1.5 mm). ICC(3,1) against the default, on the geometry B7 uses; a shape feature enters B7 only with ICC ≥ 0.75 under every factor. For S6, the inner-CV C_strat must stay within ±0.02 of the default.
+   - **Result (2026-11-27), B7's fixed list:** 10 of 20 features pass: volume, surface area, surface-to-volume ratio, maximum diameter, major, minor and least axis lengths, and the shape index's mean, SD and 10th percentile (`robustness/mamamia-expert_default_close2/stable_features.json`). The automatic mask is the binding factor (ICC 0.77–0.87 for these); every curvedness feature fails it.
 5. **Trial-leakage test:** predict the trial from the kept shape features and from Method 4 embeddings. If the AUC exceeds 0.65, run a pre-declared sensitivity analysis with isotropic 1 mm resampling before meshing. Kinetic maps get the same test, and a reference-normalised variant (non-tumour tissue median and IQR in the crop) is the pre-declared sensitivity analysis.
 6. **Segmentation quality:** automatic vs expert masks as 3D Dice, HD95 and ASSD in mm, per trial. It is reported as a quality table, not a contribution.
 

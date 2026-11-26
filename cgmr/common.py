@@ -58,12 +58,9 @@ def save_json(path, value):
     tmp.replace(path)
 
 
-def sha256_file(path):
-    digest = hashlib.sha256()
-    with Path(path).open('rb') as f:
-        for block in iter(lambda: f.read(8 << 20), b''):
-            digest.update(block)
-    return digest.hexdigest()
+def protocol_sha256(path):
+    """SHA-256 with LF line endings, so the stamp matches the committed file on any checkout (git core.autocrlf)."""
+    return hashlib.sha256(Path(path).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
 
 
 def code_sha256():
@@ -74,11 +71,11 @@ def code_sha256():
     return digest.hexdigest()
 
 
-def protocol_status():
+def protocol_status(repo=REPO):
     """Draft until PROTOCOL.sha256 exists; once frozen, any edit to PROTOCOL.md stops every run."""
-    protocol = REPO / 'protocol' / 'PROTOCOL.md'
-    stamp = REPO / 'protocol' / 'PROTOCOL.sha256'
-    current = sha256_file(protocol)
+    protocol = repo / 'protocol' / 'PROTOCOL.md'
+    stamp = repo / 'protocol' / 'PROTOCOL.sha256'
+    current = protocol_sha256(protocol)
     if not stamp.exists():
         return {'protocol_sha256': current, 'frozen': False}
     frozen = stamp.read_text().split()[0]
