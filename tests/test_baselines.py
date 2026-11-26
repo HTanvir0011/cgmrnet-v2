@@ -81,9 +81,9 @@ def test_gates_count_folds_and_refuse_an_early_no_go(tmp_path):
     write_run(tmp_path, 'M2', [True, True, False, False, False])
     g1 = gates.evaluate(1, tmp_path)
     assert g1['decision'] == 'go' and g1['models']['B3']['folds_passed'] == 3
-    assert g1['missing'] == ['B5', 'B6', 'B7']
+    assert g1['missing'] == ['B5', 'B6', 'B7', 'B9']
     g2 = gates.evaluate(2, tmp_path)
     assert g2['decision'] == 'no-go' and g2['models']['M2']['folds_passed'] == 2
     (tmp_path / 'B3').rename(tmp_path / 'B3_old')
     write_run(tmp_path, 'B3', [False] * 5)
-    assert gates.evaluate(1, tmp_path)['decision'] == 'incomplete'  # no pass yet, but B5-B7 have not run
+    assert gates.evaluate(1, tmp_path)['decision'] == 'incomplete'  # no pass yet, but B5, B6, B7 and B9 have not run

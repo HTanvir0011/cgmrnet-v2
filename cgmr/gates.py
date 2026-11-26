@@ -2,7 +2,7 @@
 
 Per outer split, a model's chosen config is scored on its pooled inner-validation predictions as
 dC_strat = C_strat(model) - C_strat(B1's paired prediction).
-  G1: go if B3, B5, B6 or B7 has dC_strat > 0 in at least 3 of 5 outer splits.
+  G1: go if B3, B5, B6, B7 or B9 has dC_strat > 0 in at least 3 of 5 outer splits (B9: amendment v1.1).
   G2: go if M2 (Method 1 with Method 2 bags) has dC_strat >= 0.02 in at least 3 of 5 outer splits.
 
 Run: python -m cgmr.gates --gate 1   -> <output-dir>/gates/G1.json
@@ -14,7 +14,7 @@ import pandas as pd
 from .common import base_args, save_json
 from .metrics import strata_key, stratified_auc
 
-GATES = {1: {'models': ['B3', 'B5', 'B6', 'B7'], 'threshold': 0.0, 'strict': True},
+GATES = {1: {'models': ['B3', 'B5', 'B6', 'B7', 'B9'], 'threshold': 0.0, 'strict': True},
          2: {'models': ['M2'], 'threshold': 0.02, 'strict': False}}
 MIN_FOLDS = 3
 

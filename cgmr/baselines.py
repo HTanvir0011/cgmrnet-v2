@@ -1,8 +1,9 @@
-"""B2, B3 and B7: B1's clinical inputs plus imaging features, through B1's nested scheme (protocol 5.1).
+"""B2, B3, B7 and B9: B1's clinical inputs plus imaging features, through B1's nested scheme (protocol 5.1).
 
 Run: python -m cgmr.baselines --model B2 --geometry <output-dir>/geometry/<source>_default
      python -m cgmr.baselines --model B7 --geometry <same> --stable <output-dir>/robustness/<source>/stable_features.json
      python -m cgmr.baselines --model B3 --radiomics <output-dir>/radiomics/<source>/features.csv
+     python -m cgmr.baselines --model B9 --foundation <embeddings.csv: key + one column per feature>
 Writes <output-dir>/runs/<model>/<analysis>/{config.json, inner_predictions.csv, predictions.csv, selection.json}.
 As for the image methods, outer-fold predictions are written but not summarised before gate 3.
 """
@@ -32,8 +33,9 @@ def load_shape(geometry):
 
 def imaging_table(args):
     """The model's imaging columns (indexed by key), its penalty and its C grid."""
-    if args.model == 'B3':
-        table = pd.read_csv(args.radiomics, index_col='key').drop(columns='pid').replace([np.inf, -np.inf], np.nan)
+    if args.model in ('B3', 'B9'):  # B9's frozen foundation-model embeddings go through B3's LASSO
+        table = pd.read_csv(args.radiomics if args.model == 'B3' else args.foundation, index_col='key')
+        table = table.drop(columns='pid', errors='ignore').replace([np.inf, -np.inf], np.nan)
         return table.add_prefix('img_'), 'l1', GRID_L1
     columns = SIZE if args.model == 'B2' else json.loads(Path(args.stable).read_text())['features']
     return load_shape(args.geometry)[columns].add_prefix('img_'), 'l2', GRID_C
@@ -69,10 +71,11 @@ def run_baseline(cohort, folds, analysis, extra, penalty, grid):
 
 def main():
     parser = base_args(__doc__)
-    parser.add_argument('--model', required=True, choices=['B2', 'B3', 'B7'])
+    parser.add_argument('--model', required=True, choices=['B2', 'B3', 'B7', 'B9'])
     parser.add_argument('--geometry', type=Path, help='B2, B7: folder holding shape_features.csv')
     parser.add_argument('--stable', type=Path, help='B7: stable_features.json from cgmr.robustness')
     parser.add_argument('--radiomics', type=Path, help='B3: features.csv from cgmr.build_radiomics')
+    parser.add_argument('--foundation', type=Path, help='B9: per-patient embeddings of the frozen encoder')
     parser.add_argument('--tables-root', type=Path, default=None, help='folder holding tables/ (default: --output-dir)')
     parser.add_argument('--analysis', default='primary', choices=['primary', 'loto'])
     parser.add_argument('--trials', nargs='+', default=None, help='restrict to these trials (code tests only)')
@@ -87,7 +90,7 @@ def main():
     missing = int(cohort[table.columns].isna().all(axis=1).sum())
     out = args.output_dir / 'runs' / args.model / args.analysis
     lock_run(out, {'model': args.model, 'analysis': args.analysis, 'penalty': penalty, 'grid': grid,
-                   'imaging_columns': len(table.columns), 'source': str(args.radiomics or args.geometry),
+                   'imaging_columns': len(table.columns), 'source': str(args.radiomics or args.foundation or args.geometry),
                    'stable': str(args.stable) if args.stable else None, 'patients': len(cohort),
                    'patients_without_imaging': missing, 'trials': args.trials})
     predictions, inner, selection = run_baseline(cohort, folds, args.analysis, list(table.columns), penalty, grid)
