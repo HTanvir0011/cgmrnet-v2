@@ -10,18 +10,19 @@ Last updated: 2026-11-27. Start here. Authority runs `protocol/PROTOCOL.md` (the
 
 | State | Items |
 |---|---|
-| Done | Cohort and folds; MAMA-MIA clinical import (study cohort 1,427; chemotherapy classes); B1 refit; geometry pipeline and its I-SPY1 pilot; final direction, protocol draft, decision log, plan doc; **Kaggle feature build** (radiomics, expert geometry, crops, robustness settings, 2 mm closed versions, out-of-fold automatic masks and their geometry; NACT-Pilot included); **QA** (spacing rule passes; topology contingency applies, so B7 and Method 4 use the closed geometry); **B7's stable list** (10 of 20 shape features); segmentation-quality table; **second-repair patch merged** (closed expert geometry: 22 meshes rebuilt, 1 excluded from shape analyses, key 427; B7's list unchanged); **protocol v1.0 frozen** (2026-11-27, SHA-256 a666d86f…) |
-| Code written and tested (65 tests) | Method 1 frame, Method 2, Method 4; baselines B2, B3, B5, B6, B7; the B7 stability filter; radiomics; crops; gates; ablation switches; Kaggle bundle and notebook; MAMA-MIA image loader (`mamamia.load_case`, `sources`) and the Kaggle CPU feature kernel (`kaggle/features_run.py`); the second mesh repair and the patch merge (`cgmr.merge_geometry`) |
-| Running on Kaggle (account masudhasansakib) | nothing |
-| Waiting | Licence check before any upload with labels; the professor's rejection comments; every model run |
+| Done | Cohort and folds; MAMA-MIA clinical import (study cohort 1,427; chemotherapy classes); B1 refit; geometry pipeline and its I-SPY1 pilot; final direction, protocol draft, decision log, plan doc; **Kaggle feature build** (radiomics, expert geometry, crops, robustness settings, 2 mm closed versions, out-of-fold automatic masks and their geometry; NACT-Pilot included); **QA** (spacing rule passes; topology contingency applies, so B7 and Method 4 use the closed geometry); **B7's stable list** (10 of 20 shape features); segmentation-quality table; **second-repair patch merged** (closed expert geometry: 22 meshes rebuilt, 1 excluded from shape analyses, key 427; B7's list unchanged); **protocol frozen** (v1.0 then amendment v1.1, both 2026-11-27, before any model result) |
+| Code written and tested (67 tests) | Method 1 frame, Method 2, Method 4; baselines B2, B3, B5, B6, B7; the B7 stability filter; radiomics; crops; gates; ablation switches; Kaggle bundle and notebook; MAMA-MIA image loader (`mamamia.load_case`, `sources`) and the Kaggle CPU feature kernel (`kaggle/features_run.py`); the second mesh repair and the patch merge (`cgmr.merge_geometry`); E1 (`cgmr.ensemble`) and B9's runner (`cgmr.baselines --model B9`) |
+| Running on Kaggle (account taksimulhasandip from 2026-11-27) | `cgmrnet-v2-features-crops`: B5/B6/B9 crops rebuilt on the new account (label-free) |
+| Waiting | Licence check before any upload with labels; every model run. The supervisor approved the plan on 2026-11-27 and asked for more strategies: amendment v1.1 adds B9 (frozen MRI-CORE features) and E1 (stacked ensemble) |
 
 Smoke runs use BreastDCEDL masks or synthetic cases and are code tests only: nobody has read an accuracy number from an image model.
 
 **Next steps:**
 
-1. After the owner's licence check: upload the tables-only bundle as a private Kaggle dataset for the GPU runs (B5, B6, Methods 2 and 4); the crops stay in the `cgmrnet-v2-features-geometry` output.
-2. Week 4: baselines on the real data (B2, B3 on `radiomics/mamamia-expert`, B7 on the closed geometry's stable list), then gate 1.
-3. Before the Method 4 GPU runs: save patient embeddings (needed by the trial-leakage test), add notebook launchers for Method 4's A1, A2, A4, A5, S6 and S7, and build full-cohort closed geometry under remesh07, remesh15 and smooth30 for S6 (Kaggle CPU).
+1. When the crops job ends: B9's MRI-CORE embeddings on a Kaggle GPU kernel of the new account (label-free; log the weights' SHA-256), then `cgmr.baselines --model B9`.
+2. After the owner's licence check: upload the tables-only bundle as a private Kaggle dataset for the GPU runs (B5, B6, Methods 2 and 4); the crops are the output of `taksimulhasandip/cgmrnet-v2-features-crops`.
+3. Week 4: baselines on the real data (B2, B3 on `radiomics/mamamia-expert`, B7 on the closed geometry's stable list), then gate 1.
+4. Before the Method 4 GPU runs: save patient embeddings (needed by the trial-leakage test), add notebook launchers for Method 4's A1, A2, A4, A5, S6 and S7, and build full-cohort closed geometry under remesh07, remesh15 and smooth30 for S6 (Kaggle CPU).
 
 ---
 
@@ -189,7 +190,7 @@ Every run writes `config.json` (code and protocol hashes), `inner_predictions.cs
 
 ## 11. Rules for anyone working on this (human or AI)
 
-1. The protocol decides. It is frozen (v1.0, 2026-11-27, tag `protocol-v1.0`; every run checks `protocol/PROTOCOL.sha256`). Changes go only to its deviation log with date and reason, and each is frozen again with the same stamp command (`cgmr.common.protocol_sha256`, LF line endings).
+1. The protocol decides. It is frozen (v1.1, 2026-11-27, tags `protocol-v1.0` and `protocol-v1.1`; every run checks `protocol/PROTOCOL.sha256`). Changes go only to its deviation log with date and reason, and each is frozen again with the same stamp command (`cgmr.common.protocol_sha256`, LF line endings).
 2. Decisions use inner-CV results only. Outer-fold results stay sealed until gate 3; NACT-Pilot is opened once.
 3. Never print or read accuracy numbers from pilot runs on BreastDCEDL masks; they are code tests.
 4. Fit anything learned from data on the training part only (scalers, k-means, the clinical model, thresholds).

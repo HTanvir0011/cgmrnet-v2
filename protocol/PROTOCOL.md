@@ -1,6 +1,6 @@
 # CGMRNet v2 — study protocol
 
-**Status:** v1.0, frozen 2026-11-27 at the end of Phase 1, before any image model was trained (written 2026-11-08, direction fixed 2026-11-09). Its SHA-256 (of the file with LF line endings, as committed) is in `protocol/PROTOCOL.sha256`, and every run stops if the file no longer matches it. From now on, changes go only into the deviation log (section 12), with date and reason, and each one is frozen again.
+**Status:** v1.1, frozen 2026-11-27. v1.0 was frozen earlier that day at the end of Phase 1, before any image model was trained (written 2026-11-08, direction fixed 2026-11-09); v1.1 adds B9 and E1 at the supervisor's request, also before any model result (section 12). Its SHA-256 (of the file with LF line endings, as committed) is in `protocol/PROTOCOL.sha256`, and every run stops if the file no longer matches it. Changes are made only as amendments listed in the deviation log (section 12), with date and reason, and each one is frozen again.
 
 **Authority:** this file overrides `protocol/DECISIONS.md`, which overrides `docs/CGMRNet_v2_CONTEXT.md`, which overrides the supplemental Kaggle context file. The shared plan doc summarises this protocol for supervisors.
 
@@ -131,10 +131,13 @@ Here t is the trial, s the subtype, and P_ts and N_ts the pCR and non-pCR patien
 | B6 | 3D ResNet-10 from scratch (GroupNorm, 64–512 channels); lr 3e-4, ≤ 60 epochs, patience 10 | 64 mm cube at 1 mm around the tumour's centre of mass, 3 phases on one intensity scale per patient; flips on 3 axes, ±10% intensity | Why not plain 3D? |
 | B7 | B1 + shape | + the 10 mesh shape features with ICC(3,1) ≥ 0.75 under every perturbation (section 7.4), from the closed geometry (section 7.2); size features on a log scale | Does shape alone add value? |
 | B8 | Dropped on 2026-11-21 under the week-2 rule (decided before any result) | — | No public challenge pCR code can run in this study within two days: FME's licence bars cloud use and redistribution and its final configurations are unpublished; the other top teams' code is gone or unlicensed. The challenge's external results are cited instead (`DECISIONS.md`) |
+| B9 | LASSO logistic regression as B3, same C grid (amendment v1.1) | B1 inputs + frozen MRI-CORE features: each phase of B5's 3 slices, min-max scaled to [0, 1], copied to 3 channels and resized to 1,024 × 1,024; the mean over the 64 × 64 token grid of the last transformer block (768 values), averaged over the 3 slices: 3 × 768 features | Does a general pretrained MRI representation already carry the signal? |
 
-B2, B3 and B7 run through B1's nested scheme with the extra columns. A patient without imaging features keeps B1's inputs, with the imaging columns median-imputed from the training part, so every baseline stays paired with B1 on all patients.
+B2, B3, B7 and B9 run through B1's nested scheme with the extra columns. A patient without imaging features keeps B1's inputs, with the imaging columns median-imputed from the training part, so every baseline stays paired with B1 on all patients.
 
 B5 and B6 train in the shared loop of section 5.2 (same batches, prevalence-weighted BCE and early stopping) but image only: no clinical offset and λ = 0, with float16 autocast on GPU. B1's paired predictions are still recorded. Their one intensity scale per patient (0.5th to 99.5th percentile over the three phases) keeps the enhancement between phases.
+
+**B9 (amendment v1.1).** MRI-CORE (Dong et al., arXiv:2506.12186, 2025; code `mazurowski-lab/mri_foundation` at commit 0f4f452; weights from the authors' link, SHA-256 logged at download) is a SAM ViT-B trained with DINOv2 on 116,806 Duke MRI volumes from 2016–2020, breast included, released under Apache 2.0 (stated in its README). It is used frozen, as released, with its adapters off; the features come from the last transformer block, before SAM's convolutional neck. Embeddings are computed once on Kaggle from the crops, without labels. Its pretraining includes none of the public collections used here; Triad and 3DINO were rejected because theirs include Breast-MRI-NACT-Pilot. Whether it holds I-SPY2 exams from a Duke site is not stated; that could touch the internal CV only, and is reported. If its weights cannot be obtained or loaded, MedicalNet ResNet-50 (3DSeg-8 weights, MIT; Chen et al., arXiv:1904.00625) on B6's 64 mm cubes replaces it: each phase z-scored, global average pooling, 3 × 2,048 features. That rule depends on availability only.
 
 ### 5.2 Method 1 — residual subtype-conditioned fusion (the framework for every image representation)
 
@@ -186,7 +189,9 @@ logit = g_clin(x) + α · f_img(bag | HR, HER2)
 
 ### 5.5 Combination
 
-- **Both:** concatenate the Method 2 and Method 4 patient embeddings. Nothing more elaborate is tried: core-to-margin cross-attention and Method 3 (conformal prediction) were dropped on 2026-11-09 to keep one claim.
+- **Both:** concatenate the Method 2 and Method 4 patient embeddings. Core-to-margin cross-attention and Method 3 (conformal prediction) were dropped on 2026-11-09 to keep one claim.
+- **E1, stacked ensemble (amendment v1.1; `cgmr.ensemble`):** the image models B3, B5, B6, B7, B9, Method 2 and Method 4, each at its own inner-CV choice, give every patient an image score z_k: logit(p_k) − logit(p_B1) for the models built on B1, and logit(p_k) for the image-only B5 and B6. In each outer split, logit = logit(p_B1) + γ_stratum + Σ_k w_k·z_k, with w_k ≥ 0, z standardised and an L2 penalty of 1 on w and γ, is fitted by maximum likelihood on the components' pooled inner-validation predictions and applied to their outer-test predictions. E1's own inner-validation predictions are cross-fitted: inner fold r is predicted by a stacker fitted on the other inner folds. A component that could not be run is left out and reported.
+- **Final pipeline (amendment v1.1):** in each outer split, the representation with the best pooled inner-validation C_strat among Method 1 with Method 2, Method 4, Both, and E1. The primary test (section 4) uses these per-split choices' outer predictions; LOTO and the external analysis choose the same way from their own inner runs.
 
 ### 5.6 Training defaults (fixed at the freeze)
 
@@ -267,7 +272,7 @@ H1 (v1 slices) is dropped together with B4.
 
 - **Laptop** (Windows 11, i7-12700H, 16 GB RAM, RTX 3050 4 GB): B1, B2, B3, B7, Method 2, tests.
 - **Kaggle CPU sessions** (from 2026-11-26): geometry, robustness settings, radiomics and B5/B6 crops, built from the attached MAMA-MIA copy (section 2) and returned as zip files.
-- **Kaggle** (2 × T4, 16 GB each): Method 4, B5, B6, and repeat runs.
+- **Kaggle** (2 × T4, 16 GB each): Method 4, B5, B6, B9's embeddings (label-free), and repeat runs.
   - Input is a private dataset of derived tensors only: integer patient keys and no NIfTI volumes. `cgmr.build_bundle` packs the tables (IDs replaced by `k<key>`), the surface profiles, the B5/B6 crops, and the code and protocol, so Kaggle runs log the same hashes.
   - Check the licence terms of BreastDCEDL, MAMA-MIA and the TCIA sources before uploading.
 - **Every run writes:** `config.json`, the code SHA-256 (and git commit if any), the protocol SHA-256, `predictions.csv` (pid, trial, subtype, y, p, analysis, outer, run) and `metrics.json`.
@@ -276,7 +281,7 @@ H1 (v1 slices) is dropped together with B4.
 
 ## 9. Gates (decisions use inner-CV results only)
 
-- **G1 (end of week 4):** go if the best imaging baseline (B3, B5, B6 or B7) has inner-CV ΔC_strat > 0 over B1 in at least 3 of 5 outer folds. Otherwise the paper is framed as a benchmark of incremental value; Methods 1–4 still run as declared.
+- **G1 (end of week 4):** go if the best imaging baseline (B3, B5, B6, B7 or B9) has inner-CV ΔC_strat > 0 over B1 in at least 3 of 5 outer folds. Otherwise the paper is framed as a benchmark of incremental value; Methods 1–4 still run as declared.
 - **G2 (end of week 7):** go if Method 1 with Method 2 bags has inner-CV ΔC_strat ≥ 0.02 in at least 3 of 5 folds (methods paper). Otherwise Method 1 is reported as an ablation.
 - **G3 (start of week 12):** freeze code, settings and selection rules. Then run LOTO for the final pipeline, and NACT-Pilot once.
 - **Sealed outer folds:** outer-fold test predictions are written during development but not summarised until G3. B1's outer results are the one disclosed exception (see Transparency).
@@ -313,9 +318,9 @@ H1 (v1 slices) is dropped together with B4.
 |---|---|---|
 | 1 | 9–15 Nov | Repository, cohort, folds, B1, geometry self-test, I-SPY1 pilot, MAMA-MIA download |
 | 1–3 | 9–29 Nov | Extraction, mask alignment, meshes, QA, profiles, voxel samples, shells; B8 decision (week 2: dropped); protocol freeze |
-| 4 | 30 Nov–6 Dec | Baselines → G1 |
+| 4 | 30 Nov–6 Dec | Baselines, with B9's embeddings from Kaggle → G1 |
 | 5–7 | 7–27 Dec | Method 1 with Method 2 bags, A1–A5 → G2 |
-| 8–10 | 28 Dec–17 Jan | Methods 2 and 4 in full (H, S ablations), representation choice |
+| 8–10 | 28 Dec–17 Jan | Methods 2 and 4 in full (H, S ablations), E1, representation choice (final pipeline, section 5.5) |
 | 11 | 18–24 Jan | Robustness, trial-leakage test, figures |
 | 12 | 25–31 Jan | G3 freeze; LOTO; NACT-Pilot once |
 | 13–14 | 1–14 Feb | Writing, checklists, release |
@@ -326,4 +331,4 @@ H1 (v1 slices) is dropped together with B4.
 
 | Date | Section | Change | Reason |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-11-27 | Status, 5.1, 5.5, 8, 9, 11 | v1.1: added B9 (frozen foundation-model features, section 5.1) and E1 (stacked ensemble, section 5.5); defined the final pipeline as the per-split inner-CV choice among Method 2, Method 4, Both and E1; added B9 to G1 | The supervisor approved the plan on 2026-11-27 and asked for more strategies. Added before any model result; both stay secondary, and the primary test is unchanged |
