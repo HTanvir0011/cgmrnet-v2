@@ -96,3 +96,15 @@ def test_inward_flags_on_a_thin_slab():
     _, flags = g.surface_profiles(maps, mask, pts, nrm, SPACING)
     assert flags[:, 0].mean() < 0.5
     assert (flags[:, 0] <= flags[:, 1]).all()  # once the ray exits, it stays exited
+
+
+def test_close_mask_fills_a_thin_tunnel():
+    mask = voxel_ellipsoid((15.0, 15.0, 15.0))
+    centre = np.array(mask.shape) // 2
+    mask[:, centre[1], centre[2]] = False  # a 0.7 mm tunnel through every slice: genus 1
+    assert g.close_mask(mask, SPACING, 0) is mask
+    closed = g.close_mask(mask, SPACING, 2.0)
+    assert (closed >= mask).all() and closed[5:-5, centre[1], centre[2]].all()  # the open ends stay as dimples
+    assert closed.sum() - mask.sum() < 0.02 * mask.sum()
+    verts, faces = g.clean_mesh(*g.mask_to_mesh(closed, SPACING))
+    assert g.mesh_qa(verts, faces, closed, SPACING, 0.0)['euler_characteristic'] == 2

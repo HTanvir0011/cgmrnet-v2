@@ -45,6 +45,17 @@ def move_edge(mask, step):
     return op(mask, ndimage.generate_binary_structure(3, 1), iterations=abs(step))
 
 
+def close_mask(mask, spacing, radius_mm):
+    """Pre-declared topology contingency (protocol 7.2): 3D closing with a ball of radius_mm, in millimetres."""
+    if not radius_mm:
+        return mask
+    reach = [int(radius_mm // s) for s in spacing]
+    axes = np.meshgrid(*[np.arange(-r, r + 1) * s for r, s in zip(reach, spacing)], indexing='ij')
+    ball = sum(a ** 2 for a in axes) <= radius_mm ** 2 + 1e-9
+    closed = ndimage.binary_closing(np.pad(mask, [(r, r) for r in reach]), structure=ball)  # padding keeps border voxels
+    return closed[tuple(slice(r, r + n) for r, n in zip(reach, mask.shape))] | mask
+
+
 def mask_to_mesh(mask, spacing, pad=2):
     # padding closes the surface where the tumour touches the crop edge
     verts, faces, _, _ = marching_cubes(np.pad(mask.astype(np.float32), pad), level=0.5, spacing=tuple(spacing))

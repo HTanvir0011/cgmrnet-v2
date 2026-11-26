@@ -1,7 +1,7 @@
 """Phase 1 geometry: masks -> meshes, QA, shape features, surface profiles (Method 4) and voxel inputs (Method 2).
 
 Run: python -m cgmr.build_geometry [--setting remesh07 --robustness] (see cgmr.sources for the patients and images)
-Writes <output-dir>/geometry/<source>_<setting>/: mesh_qa.csv, shape_features.csv, shells.csv,
+Writes <output-dir>/geometry/<source>_<setting>[_close<mm>]/: mesh_qa.csv, shape_features.csv, shells.csv,
 surface_profiles/<key>.npz, habitat_inputs/<key>.npz, meshes/<pid>.ply (for figures; no model reads them).
 """
 import time
@@ -26,7 +26,7 @@ MASK_EDGE = {'erode1': -1, 'dilate1': 1}  # robustness settings that move the ma
 
 
 def process(job):
-    row, source, out, setting = job
+    row, source, out, setting, close_mm = job
     started = time.time()
     record = {'pid': row.pid, 'key': int(row.key), 'trial': row.trial, 'error': ''}
     try:
@@ -36,7 +36,7 @@ def process(job):
         record['tum_vol_meta'] = float(getattr(row, 'tum_vol_meta', np.nan))  # BreastDCEDL's volume; not on Kaggle
         # a mask on the border of the volume or crop is a truncated tumour (MinCrop pilot: all 3 spacing outliers)
         record['touches_crop_border'] = bool(raw[[0, -1]].any() or raw[:, [0, -1]].any() or raw[:, :, [0, -1]].any())
-        mask, second = g.outer_margin_mask(g.move_edge(raw, MASK_EDGE.get(setting, 0)))
+        mask, second = g.outer_margin_mask(g.close_mask(g.move_edge(raw, MASK_EDGE.get(setting, 0)), spacing, close_mm))
         verts, faces = g.clean_mesh(*g.mask_to_mesh(mask, spacing), **SETTINGS[setting])
         record.update(g.mesh_qa(verts, faces, mask, spacing, second))
         k1, k2 = g.vertex_curvature(verts, faces)
@@ -75,16 +75,20 @@ def main():
     parser.add_argument('--skip-missing', action='store_true',
                         help='breastdcedl: drop patients whose files are not extracted (pilots)')
     parser.add_argument('--robustness', action='store_true', help='only the 200-patient robustness sample')
+    parser.add_argument('--close-mm', type=float, default=0,
+                        help='topology contingency (protocol 7.2): close the mask with a ball of this radius first')
     args = parser.parse_args()
     pairs = sources.jobs(args, robustness=args.robustness, skip_missing=args.skip_missing)
-    out = args.output_dir / 'geometry' / f'{args.mask_source}_{args.setting}'
+    out = args.output_dir / 'geometry' / (f'{args.mask_source}_{args.setting}' +
+                                          (f'_close{args.close_mm:g}' if args.close_mm else ''))
     for sub in ('surface_profiles', 'habitat_inputs', 'meshes'):
         (out / sub).mkdir(parents=True, exist_ok=True)
     lock_run(out, {'step': 'build_geometry', 'trials': args.trials, 'mask_source': args.mask_source,
                    'setting': args.setting, **SETTINGS[args.setting], 'mask_edge': MASK_EDGE.get(args.setting, 0),
+                   'close_mm': args.close_mm,
                    'robustness_sample': args.robustness, 'channels': g.CHANNELS,
                    'offsets_mm': g.OFFSETS_MM, 'curvature_scale_mm': g.CURVATURE_SCALE_MM, 'patients': len(pairs)})
-    jobs = [(row, source, out, args.setting) for row, source in pairs]
+    jobs = [(row, source, out, args.setting, args.close_mm) for row, source in pairs]
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         results = list(pool.map(process, jobs, chunksize=2))
     qa = pd.DataFrame([r for r, _, _ in results])

@@ -240,7 +240,7 @@ H1 (v1 slices) is dropped together with B4.
 2. **Clean (PyMeshLab):** repair non-manifold edges and vertices, close holes, isotropic remeshing to 1.0 mm edges, Taubin smoothing (λ = 0.5, μ = −0.53, 10 steps).
    - **Curvature:** principal curvatures from a quadric fit over all vertices within 5 mm, in each vertex's tangent frame (own NumPy implementation). One-ring discrete estimators failed the sphere test at 1 mm edges, and MeshLab's scale-dependent quadric filter crashed the process on real meshes.
    - **Topology:** real enhancement-based masks are spongy (pilot Euler characteristics −30 to −1,250). Morphological closing would fix that only by adding 5–11% volume, so tunnels are flagged, not altered.
-   - **Pre-declared contingency:** if more than half of the MAMA-MIA expert masks are not genus 0, B7 and Method 4 use the mask after a 3D closing with a 2 mm ball; B2 volumes stay unclosed. In the pilot, only 2 of 172 BreastDCEDL I-SPY1 masks were genus 0 (median Euler characteristic −185), which is why those masks are used for code tests only.
+   - **Pre-declared contingency:** if more than half of the MAMA-MIA expert masks are not genus 0, B7 and Method 4 use the mask after a 3D closing with a 2 mm ball (after any robustness edge move, before the largest component is kept and cavities filled; `--close-mm 2`); B2 volumes stay unclosed. In the pilot, only 2 of 172 BreastDCEDL I-SPY1 masks were genus 0 (median Euler characteristic −185), which is why those masks are used for code tests only.
 3. **QA rules (pre-declared):**
 
 | Check | Pass rule | On failure |

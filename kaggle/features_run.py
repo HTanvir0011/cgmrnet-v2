@@ -2,7 +2,8 @@
 (protocol 2 and 5.1) for the study cohort and NACT-Pilot. kaggle/build_features_kernel.py embeds cgmr/, the protocol,
 BUILD.json and the case table (keys, trials, MAMA-MIA case IDs; no labels, no clinical values).
 
-Steps: geometry (default setting), crops (B5/B6 inputs), robustness (6 settings x the 200-patient sample), radiomics.
+Steps: geometry (default setting), crops (B5/B6 inputs), robustness (6 settings x the 200-patient sample), radiomics,
+and closed / robustness_closed: the same geometry after the 2 mm closing of the topology contingency (protocol 7.2).
 Each step's folders are zipped into /kaggle/working/<step>.zip, so a download is a few files; summaries and QA tables
 also go to /kaggle/working/tables/ and run.json records timings, exit codes and package versions.
 
@@ -32,6 +33,10 @@ STEPS = {
     'robustness': ([['cgmr.build_geometry', '--setting', s, '--robustness'] for s in ROBUSTNESS],
                    [f'geometry/{SOURCE}_{s}' for s in ROBUSTNESS]),
     'radiomics': ([['cgmr.build_radiomics']], [f'radiomics/{SOURCE}']),
+    # the topology contingency (protocol 7.2): B7 and Method 4 inputs after a 2 mm closing
+    'closed': ([['cgmr.build_geometry', '--close-mm', '2']], [f'geometry/{SOURCE}_default_close2']),
+    'robustness_closed': ([['cgmr.build_geometry', '--setting', s, '--robustness', '--close-mm', '2'] for s in ROBUSTNESS],
+                          [f'geometry/{SOURCE}_{s}_close2' for s in ROBUSTNESS]),
 }
 SMALL = ('summary.json', 'config.json', 'mesh_qa.csv', 'log.csv')
 

@@ -85,7 +85,7 @@ def test_builders_run_on_a_mama_mia_case(tmp_path):
     out = tmp_path / 'geometry'
     for sub in ('surface_profiles', 'habitat_inputs', 'meshes'):
         (out / sub).mkdir(parents=True)
-    record, shape_row, shells = build_geometry.process((row, source, out, 'default'))
+    record, shape_row, shells = build_geometry.process((row, source, out, 'default', 0))
     assert record['error'] == ''
     assert abs(record['vol_mask_ml'] - 4 / 3 * np.pi * 12 * 10 * 8 / 1000) < 0.1 * 4.02
     assert np.isnan(record['tum_vol_meta']) and not record['touches_crop_border'] and shape_row['key'] == 7
