@@ -29,6 +29,11 @@ def test_load_case_moves_the_slice_axis_first_and_cuts_the_window(tmp_path):
     write_case(tmp_path, 'DUKE_001', [1000 * p + ramp for p in range(4)], mask, (0.7, 0.7, 2.0))
     (pre, early, late), m, spacing = mamamia.load_case(tmp_path, 'DUKE_001')
     assert spacing == pytest.approx((2.0, 0.7, 0.7))
+    automatic = np.zeros(shape, bool)
+    automatic[248:253, 38:43, 9:11] = True
+    write_niigz(tmp_path / 'automatic' / 'DUKE_001.nii.gz', automatic.astype(np.uint8), (0.7, 0.7, 2.0))
+    _, a, _ = mamamia.load_case(tmp_path, 'DUKE_001', tmp_path / 'automatic')
+    assert a.shape == m.shape and a.sum() == automatic.sum() and (a <= m).all()  # same window as the expert mask
     assert pre.shape == early.shape == late.shape == m.shape == (20, 256, 256)
     # file axis 0 is now axis 1; centred on the tumour (x = 250), its window is clipped to start at 300 - 256 = 44
     assert (pre[0, 0, 0], early[0, 0, 0], late[0, 0, 0]) == (45, 1045, 3045)  # phases 0, 1 and the last

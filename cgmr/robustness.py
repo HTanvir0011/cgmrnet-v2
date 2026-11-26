@@ -11,6 +11,7 @@ import pandas as pd
 
 from .baselines import load_shape
 from .common import base_args, lock_run, save_json
+from .data import load_tables, robustness_sample
 
 THRESHOLD = 0.75
 
@@ -51,7 +52,10 @@ def main():
     parser.add_argument('--default', type=Path, required=True, help='geometry folder of the default setting')
     parser.add_argument('--perturbed', type=Path, nargs='+', required=True, help='geometry folders of the perturbations')
     args = parser.parse_args()
+    cohort, _ = load_tables(args.output_dir)
+    sample = cohort.key[cohort.pid.isin(robustness_sample(cohort))]
     default = load_shape(args.default)
+    default = default[default.index.isin(sample)]  # the 200-patient sample, even where a folder holds everyone
     perturbed = {p.name: load_shape(p) for p in args.perturbed}
     out = args.output_dir / 'robustness' / args.default.name
     lock_run(out, {'step': 'robustness', 'default': str(args.default), 'perturbed': [str(p) for p in args.perturbed],

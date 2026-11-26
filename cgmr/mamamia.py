@@ -58,19 +58,21 @@ def read_nifti(path):
     return nib.load(path)
 
 
-def load_case(root, case):
-    """Pre-contrast, first post-contrast and last phases with the expert mask, as arrays with the slice axis (the
-    thickest) first, cut to a 256 x 256 in-plane window around the tumour; spacing in mm from the NIfTI header."""
+def load_case(root, case, masks=None):
+    """Pre-contrast, first post-contrast and last phases with a tumour mask, as arrays with the slice axis (the
+    thickest) first, cut to a 256 x 256 in-plane window around the expert mask; spacing in mm from the NIfTI header.
+    masks: a folder of other masks (<case>.nii.gz, e.g. automatic) to return instead, cut to the same window, so that
+    only the mask differs between sources."""
     root = Path(root)
     phases = sorted((root / 'images' / case).glob(f'{case}_*.ni*'))
-    masks = sorted((root / 'segmentations' / 'expert').glob(f'{case}.ni*'))
-    if len(phases) < 3 or not masks:
-        raise FileNotFoundError(f'{case}: {len(phases)} phases, {len(masks)} expert masks')
-    mask_img = read_nifti(masks[0])
-    zooms = np.asarray(mask_img.header.get_zooms()[:3], float)
+    experts = sorted((root / 'segmentations' / 'expert').glob(f'{case}.ni*'))
+    if len(phases) < 3 or not experts:
+        raise FileNotFoundError(f'{case}: {len(phases)} phases, {len(experts)} expert masks')
+    expert_img = read_nifti(experts[0])
+    zooms = np.asarray(expert_img.header.get_zooms()[:3], float)
     axis = 2 if zooms[2] >= zooms[:2].max() - 1e-3 else int(np.argmax(zooms))
     order = [axis] + [a for a in range(3) if a != axis]
-    mask = np.asarray(mask_img.dataobj).transpose(order) > 0.5
+    mask = np.asarray(expert_img.dataobj).transpose(order) > 0.5
     if not mask.any():
         raise ValueError(f'{case}: empty expert mask')
     centre = np.argwhere(mask).mean(0)
@@ -79,6 +81,16 @@ def load_case(root, case):
         start = int(np.clip(round(c) - WINDOW // 2, 0, max(n - WINDOW, 0)))
         window.append(slice(start, start + WINDOW))
     window = tuple(window)
+    if masks is not None:
+        found = sorted(Path(masks).glob(f'{case}.ni*'))
+        if not found:
+            raise FileNotFoundError(f'{case}: no mask in {masks}')
+        other = np.asarray(read_nifti(found[0]).dataobj).transpose(order) > 0.5
+        if other.shape != mask.shape:
+            raise ValueError(f'{case}: mask in {masks} has shape {other.shape}, the expert mask {mask.shape}')
+        if not other[window].any():
+            raise ValueError(f'{case}: empty mask in {masks}')
+        mask = other
     images = []
     for path in (phases[0], phases[1], phases[-1]):
         image = np.asarray(read_nifti(path).dataobj, dtype=np.float32).transpose(order)

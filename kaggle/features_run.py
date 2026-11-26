@@ -3,7 +3,8 @@
 BUILD.json and the case table (keys, trials, MAMA-MIA case IDs; no labels, no clinical values).
 
 Steps: geometry (default setting), crops (B5/B6 inputs), robustness (6 settings x the 200-patient sample), radiomics,
-and closed / robustness_closed: the same geometry after the 2 mm closing of the topology contingency (protocol 7.2).
+closed / robustness_closed: the same geometry after the 2 mm closing of the topology contingency (protocol 7.2), and
+auto / auto_closed: geometry from the out-of-fold automatic masks (automatic_masks.zip of kaggle/nnunet_run.py).
 Each step's folders are zipped into /kaggle/working/<step>.zip, so a download is a few files; summaries and QA tables
 also go to /kaggle/working/tables/ and run.json records timings, exit codes and package versions.
 
@@ -37,6 +38,10 @@ STEPS = {
     'closed': ([['cgmr.build_geometry', '--close-mm', '2']], [f'geometry/{SOURCE}_default_close2']),
     'robustness_closed': ([['cgmr.build_geometry', '--setting', s, '--robustness', '--close-mm', '2'] for s in ROBUSTNESS],
                           [f'geometry/{SOURCE}_{s}_close2' for s in ROBUSTNESS]),
+    # automatic masks (attach the cgmrnet-v2-automatic-masks kernel): the mask-source factor, H6 and S7
+    'auto': ([['cgmr.build_geometry', '--mask-source', 'mamamia-auto']], ['geometry/mamamia-auto_default']),
+    'auto_closed': ([['cgmr.build_geometry', '--mask-source', 'mamamia-auto', '--close-mm', '2']],
+                    ['geometry/mamamia-auto_default_close2']),
 }
 SMALL = ('summary.json', 'config.json', 'mesh_qa.csv', 'log.csv')
 
@@ -56,6 +61,14 @@ def versions():
         except metadata.PackageNotFoundError:
             found[package] = None
     return found
+
+
+def find_automatic_masks(work):
+    hits = sorted(Path('/kaggle/input').glob('**/automatic_masks.zip'))
+    if not hits:
+        raise FileNotFoundError('attach the cgmrnet-v2-automatic-masks kernel: no automatic_masks.zip under /kaggle/input')
+    zipfile.ZipFile(hits[0]).extractall(work / 'auto')  # holds automatic/<case>.nii.gz
+    return work / 'auto' / 'automatic'
 
 
 def smoke_cases(cases):
@@ -81,6 +94,7 @@ def main():
     parser.add_argument('--out', type=Path, default=None, help='default: /kaggle/working on Kaggle, else <work>/out')
     parser.add_argument('--mama-mia-root', type=Path, default=None, help='default: found under /kaggle/input')
     parser.add_argument('--cases', type=Path, default=None, help='default: the embedded case table')
+    parser.add_argument('--auto-masks', type=Path, default=None, help='default: unzipped from the attached kernel output')
     parser.add_argument('--steps', nargs='+', default=config.get('steps', ['geometry']), choices=sorted(STEPS))
     parser.add_argument('--smoke', action='store_true', default=config.get('smoke', False))
     parser.add_argument('--workers', type=int, default=config.get('workers', 4))
@@ -113,6 +127,8 @@ def main():
                python=sys.version.split()[0], versions=versions())
     shared = ['--cases', str(args.work / 'cases.csv'), '--mama-mia-root', str(root), '--output-dir', str(build),
               '--mask-source', SOURCE, '--trials', *TRIALS, '--workers', str(args.workers)]
+    if any(step.startswith('auto') for step in args.steps):
+        shared += ['--auto-masks', str(args.auto_masks or find_automatic_masks(args.work))]
     for step in args.steps:
         commands, folders = STEPS[step]
         started, codes = time.time(), []
@@ -121,8 +137,9 @@ def main():
                 print(f'{time.strftime("%H:%M:%S")} {step}: {" ".join(command)}', flush=True)
                 log.write(f'\n$ {" ".join(command)}\n')
                 log.flush()
-                codes.append(subprocess.run([sys.executable, '-m', *command, *shared], cwd=code, stdout=log,
-                                            stderr=subprocess.STDOUT).returncode)
+                # the step's own options come last, so they override the shared ones (e.g. --mask-source)
+                codes.append(subprocess.run([sys.executable, '-m', command[0], *shared, *command[1:]], cwd=code,
+                                            stdout=log, stderr=subprocess.STDOUT).returncode)
         zip_folders(build, folders, out / f'{step}.zip')
         for folder in folders:
             for name in SMALL:

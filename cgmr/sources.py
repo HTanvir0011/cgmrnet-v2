@@ -1,6 +1,7 @@
 """Which patients the builders process and where they read each one's three phases, tumour mask and voxel spacing.
 
 - mamamia-expert: MAMA-MIA's own images with its expert masks, the study source from 2026-11-26 (protocol 2).
+- mamamia-auto: the same images and window with automatic masks (out-of-fold nnU-Net, kaggle/nnunet_run.py).
 - breastdcedl: BreastDCEDL MinCrop arrays and masks (I-SPY only), kept for code tests.
 
 Patients come from the study cohort (cgmr.data.load_tables) or, on Kaggle, from a case table (key, pid, trial,
@@ -14,7 +15,7 @@ import pandas as pd
 from . import mamamia, mincrop
 from .data import load_tables, robustness_sample
 
-MASK_SOURCES = ['mamamia-expert', 'breastdcedl']
+MASK_SOURCES = ['mamamia-expert', 'mamamia-auto', 'breastdcedl']
 NACT_KEY = 10000  # NACT-Pilot (external) keys are 10000 + case number, apart from the study keys 0-1449
 
 
@@ -24,6 +25,8 @@ def add_args(parser):
     parser.add_argument('--cases', type=Path, default=None, help='case table to use instead of the study cohort (Kaggle)')
     parser.add_argument('--mama-mia-root', type=Path, default=None,
                         help='mamamia-expert: folder holding images/ and segmentations/ (default: <data-root>/mama_mia)')
+    parser.add_argument('--auto-masks', type=Path, default=None,
+                        help='mamamia-auto: folder of <case>.nii.gz automatic masks (default: <mama-mia-root>/automatic)')
     parser.add_argument('--extracted', type=Path, default=None, help='breastdcedl: the extracted MinCrop archives')
     parser.add_argument('--limit', type=int, default=None)
     parser.add_argument('--workers', type=int, default=8)
@@ -55,9 +58,10 @@ def jobs(args, robustness=False, skip_missing=False):
     table = table[table.breastdcedl_mask] if args.mask_source == 'breastdcedl' else table[table.mama_mia_id.notna()]
     table = table.head(args.limit) if args.limit else table
     rows = [SimpleNamespace(**r) for r in table.to_dict('records')]
-    if args.mask_source == 'mamamia-expert':
+    if args.mask_source.startswith('mamamia'):
         root = args.mama_mia_root or args.data_root / 'mama_mia'
-        return [(r, ('mamamia', root)) for r in rows]
+        masks = (args.auto_masks or root / 'automatic') if args.mask_source == 'mamamia-auto' else None
+        return [(r, ('mamamia', root, masks)) for r in rows]
     index = mincrop.build_index(args.extracted or args.data_root / 'extracted', table)
     pairs = [(r, ('mincrop', *mincrop.paths_for(index, r))) for r in rows]
     if skip_missing:
@@ -69,7 +73,7 @@ def load(row, source):
     """(pre, early, late), the raw tumour mask and the spacing (slice axis first) in mm for one patient."""
     kind, *where = source
     if kind == 'mamamia':
-        return mamamia.load_case(where[0], row.mama_mia_id)
+        return mamamia.load_case(where[0], row.mama_mia_id, *where[1:])
     phase_paths, mask_file = where
     if mask_file is None or None in phase_paths:
         raise FileNotFoundError('mask or phase file missing from the extracted archives')

@@ -46,6 +46,8 @@ def main():
     parser.add_argument('--smoke', action='store_true', help='7 cases: one robustness and one other case per trial')
     parser.add_argument('--tables-root', type=Path, default=Path('C:/BDCL/outputs'))
     parser.add_argument('--clinical', type=Path, default=Path('C:/BDCL/data/mama_mia/clinical_and_imaging_info.xlsx'))
+    parser.add_argument('--kernel-sources', nargs='*', default=[],
+                        help='kernels whose output to attach, e.g. <user>/cgmrnet-v2-automatic-masks for the auto steps')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     import pandas as pd
@@ -64,7 +66,7 @@ def main():
     (args.out / 'features.py').write_text(source, encoding='utf-8')
     meta = {'id': f'{args.username}/{slug}', 'title': slug, 'code_file': 'features.py', 'language': 'python',
             'kernel_type': 'script', 'is_private': 'true', 'enable_gpu': 'false', 'enable_tpu': 'false',
-            'enable_internet': 'true', 'dataset_sources': [DATASET], 'competition_sources': [], 'kernel_sources': [],
+            'enable_internet': 'true', 'dataset_sources': [DATASET], 'competition_sources': [], 'kernel_sources': args.kernel_sources,
             'model_sources': []}
     (args.out / 'kernel-metadata.json').write_text(json.dumps(meta, indent=2))
     print(f"wrote {args.out}: {slug}, {len(cases)} cases {build['cases_by_trial']}, steps {args.steps}, "
