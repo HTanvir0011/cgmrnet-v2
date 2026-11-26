@@ -1,6 +1,6 @@
 # CGMRNet v2 — study protocol
 
-**Status:** draft v0.9, written 2026-11-08, direction fixed 2026-11-09, not yet frozen. It freezes at the end of Phase 1, before any image model is trained. Freezing writes its SHA-256 (of the file with LF line endings, as committed) to `protocol/PROTOCOL.sha256`. After that, changes go only into the deviation log (section 12), with date and reason.
+**Status:** v1.0, frozen 2026-11-27 at the end of Phase 1, before any image model was trained (written 2026-11-08, direction fixed 2026-11-09). Its SHA-256 (of the file with LF line endings, as committed) is in `protocol/PROTOCOL.sha256`, and every run stops if the file no longer matches it. From now on, changes go only into the deviation log (section 12), with date and reason, and each one is frozen again.
 
 **Authority:** this file overrides `protocol/DECISIONS.md`, which overrides `docs/CGMRNet_v2_CONTEXT.md`, which overrides the supplemental Kaggle context file. The shared plan doc summarises this protocol for supervisors.
 
