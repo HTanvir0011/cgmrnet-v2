@@ -58,46 +58,54 @@ def read_nifti(path):
     return nib.load(path)
 
 
-def load_case(root, case, masks=None):
-    """Pre-contrast, first post-contrast and last phases with a tumour mask, as arrays with the slice axis (the
-    thickest) first, cut to a 256 x 256 in-plane window around the expert mask; spacing in mm from the NIfTI header.
-    masks: a folder of other masks (<case>.nii.gz, e.g. automatic) to return instead, cut to the same window, so that
-    only the mask differs between sources."""
-    root = Path(root)
-    phases = sorted((root / 'images' / case).glob(f'{case}_*.ni*'))
-    experts = sorted((root / 'segmentations' / 'expert').glob(f'{case}.ni*'))
-    if len(phases) < 3 or not experts:
-        raise FileNotFoundError(f'{case}: {len(phases)} phases, {len(experts)} expert masks')
+def load_masks(root, case, masks=None):
+    """The expert mask and, from the folder masks (<case>.nii.gz, e.g. automatic), another mask of the same case, with
+    the slice axis (the thickest) first and cut to a 256 x 256 in-plane window around the expert mask.
+    Returns (expert, other or None, (axis order, full shape, window), spacing in mm from the NIfTI header)."""
+    experts = sorted((Path(root) / 'segmentations' / 'expert').glob(f'{case}.ni*'))
+    if not experts:
+        raise FileNotFoundError(f'{case}: no expert mask')
     expert_img = read_nifti(experts[0])
     zooms = np.asarray(expert_img.header.get_zooms()[:3], float)
     axis = 2 if zooms[2] >= zooms[:2].max() - 1e-3 else int(np.argmax(zooms))
     order = [axis] + [a for a in range(3) if a != axis]
-    mask = np.asarray(expert_img.dataobj).transpose(order) > 0.5
-    if not mask.any():
+    expert = np.asarray(expert_img.dataobj).transpose(order) > 0.5
+    if not expert.any():
         raise ValueError(f'{case}: empty expert mask')
-    centre = np.argwhere(mask).mean(0)
+    centre = np.argwhere(expert).mean(0)
     window = [slice(None)]
-    for n, c in zip(mask.shape[1:], centre[1:]):
+    for n, c in zip(expert.shape[1:], centre[1:]):
         start = int(np.clip(round(c) - WINDOW // 2, 0, max(n - WINDOW, 0)))
         window.append(slice(start, start + WINDOW))
     window = tuple(window)
+    other = None
     if masks is not None:
         found = sorted(Path(masks).glob(f'{case}.ni*'))
         if not found:
             raise FileNotFoundError(f'{case}: no mask in {masks}')
         other = np.asarray(read_nifti(found[0]).dataobj).transpose(order) > 0.5
-        if other.shape != mask.shape:
-            raise ValueError(f'{case}: mask in {masks} has shape {other.shape}, the expert mask {mask.shape}')
-        if not other[window].any():
-            raise ValueError(f'{case}: empty mask in {masks}')
-        mask = other
+        if other.shape != expert.shape:
+            raise ValueError(f'{case}: mask in {masks} has shape {other.shape}, the expert mask {expert.shape}')
+        other = other[window]
+    return expert[window], other, (order, expert.shape, window), tuple(zooms[order])
+
+
+def load_case(root, case, masks=None):
+    """Pre-contrast, first post-contrast and last phases with a tumour mask, in load_masks' layout and window: the
+    expert mask, or the other mask when masks is given, so that only the mask differs between sources."""
+    phases = sorted((Path(root) / 'images' / case).glob(f'{case}_*.ni*'))
+    if len(phases) < 3:
+        raise FileNotFoundError(f'{case}: {len(phases)} phases')
+    expert, other, (order, shape, window), spacing = load_masks(root, case, masks)
+    if other is not None and not other.any():
+        raise ValueError(f'{case}: empty mask in {masks}')
     images = []
     for path in (phases[0], phases[1], phases[-1]):
         image = np.asarray(read_nifti(path).dataobj, dtype=np.float32).transpose(order)
-        if image.shape != mask.shape:
-            raise ValueError(f'{case}: phase {path.name} shape {image.shape} differs from mask {mask.shape}')
+        if image.shape != shape:
+            raise ValueError(f'{case}: phase {path.name} shape {image.shape} differs from the mask {shape}')
         images.append(image[window])
-    return tuple(images), mask[window], tuple(zooms[order])
+    return tuple(images), expert if other is None else other, spacing
 
 
 def unpack(archive, root):

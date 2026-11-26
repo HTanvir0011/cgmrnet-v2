@@ -4,7 +4,8 @@ BUILD.json and the case table (keys, trials, MAMA-MIA case IDs; no labels, no cl
 
 Steps: geometry (default setting), crops (B5/B6 inputs), robustness (6 settings x the 200-patient sample), radiomics,
 closed / robustness_closed: the same geometry after the 2 mm closing of the topology contingency (protocol 7.2), and
-auto / auto_closed: geometry from the out-of-fold automatic masks (automatic_masks.zip of kaggle/nnunet_run.py).
+auto / auto_closed: geometry from the out-of-fold automatic masks (automatic_masks.zip of kaggle/nnunet_run.py), and
+quality: automatic vs expert masks (Dice, HD95, ASSD; protocol 7.6).
 Each step's folders are zipped into /kaggle/working/<step>.zip, so a download is a few files; summaries and QA tables
 also go to /kaggle/working/tables/ and run.json records timings, exit codes and package versions.
 
@@ -42,8 +43,10 @@ STEPS = {
     'auto': ([['cgmr.build_geometry', '--mask-source', 'mamamia-auto']], ['geometry/mamamia-auto_default']),
     'auto_closed': ([['cgmr.build_geometry', '--mask-source', 'mamamia-auto', '--close-mm', '2']],
                     ['geometry/mamamia-auto_default_close2']),
+    'quality': ([['cgmr.build_quality', '--mask-source', 'mamamia-auto']], ['quality/mamamia-auto']),  # protocol 7.6
 }
-SMALL = ('summary.json', 'config.json', 'mesh_qa.csv', 'log.csv')
+AUTO_STEPS = {'auto', 'auto_closed', 'quality'}
+SMALL = ('summary.json', 'config.json', 'mesh_qa.csv', 'log.csv', 'quality.csv')
 
 
 def find_mama_mia():
@@ -127,7 +130,7 @@ def main():
                python=sys.version.split()[0], versions=versions())
     shared = ['--cases', str(args.work / 'cases.csv'), '--mama-mia-root', str(root), '--output-dir', str(build),
               '--mask-source', SOURCE, '--trials', *TRIALS, '--workers', str(args.workers)]
-    if any(step.startswith('auto') for step in args.steps):
+    if AUTO_STEPS & set(args.steps):
         shared += ['--auto-masks', str(args.auto_masks or find_automatic_masks(args.work))]
     for step in args.steps:
         commands, folders = STEPS[step]
