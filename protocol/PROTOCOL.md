@@ -225,7 +225,7 @@ H1 (v1 slices) is dropped together with B4.
 
 - **A1:** a classic fusion head (one hidden layer of 32 units) on the image embedding and the standardised clinical inputs, trained from scratch. With no separate image score, the ranking loss applies to the fused logit.
 - **A2:** the receptor code is zeroed, so FiLM cannot condition on HR/HER2. **A3:** λ fixed at 0. **A4:** no clinical offset (the image score alone). **A5:** B1's linear model starts from its fitted coefficients and trains with the image part.
-- **H2 / H3:** habitat or shell instances only. **H5:** k fixed at 2 or at 4. **H6 and S7:** geometry built from the automatic masks. **S6:** geometry rebuilt with 0.7 mm remeshing, 1.5 mm remeshing and 30 smoothing steps; no smoothing is left out, because 2–3 mm slices leave stair steps.
+- **H2 / H3:** habitat or shell instances only. **H5:** k fixed at 2 or at 4. **H6 and S7:** geometry built from the automatic masks; a patient whose automatic mask is empty in the expert window (no tumour found) is left out of the ablation, and the comparison with the expert-mask model uses the same patients. **S6:** geometry rebuilt with 0.7 mm remeshing, 1.5 mm remeshing and 30 smoothing steps; no smoothing is left out, because 2–3 mm slices leave stair steps.
 - **S1–S4** keep the geometry channels (shape index, curvedness, normal, position) plus, in turn: no kinetics; d = 0; d = −4 to 0 with the validity flags; d = 0 to +8. The other channels are zeroed after scaling, so the network is unchanged.
 - Method 2 ablations keep the full grid. Method 4 ablations (except A3) reuse the main run's most often chosen λ, to save GPU time.
 
@@ -248,7 +248,7 @@ H1 (v1 slices) is dropped together with B4.
 | Synthetic sphere (r = 15 mm at spacing 2.0 × 0.7 × 0.7) | volume error < 3%, sphericity > 0.95, median mean curvature within 10% of 1/15 mm⁻¹ | fix the pipeline before patients |
 | Spacing sanity (NIfTI header vs BreastDCEDL `xy_spacing`; `mesh_qa.csv`) | in-plane spacing within 2% in ≥ 95% of patients | wrong axis or resampled images: stop before any model. Slice spacing vs `slice_thick` and expert-mask volume vs `tum_vol` (other annotations, in mL) are reported per trial |
 | Crop truncation | mask does not touch any crop face | flag; B7 and Method 4 reported with and without truncated cases |
-| Watertight and edge-manifold after repair | both true | repair once more; then exclude and log |
+| Watertight and edge-manifold after repair | both true (a mesh that is not vertex-manifold is also repaired once more) | repair once more (non-manifold edges and vertices, holes; no remeshing); then exclude from the shape analyses (B7, ICCs) and log. The surface and voxel inputs sample the image and are kept |
 | Volume agreement | mesh volume within 10% of voxel volume | flag; inspect in MeshLab |
 | Topology | Euler characteristic 2 | flag; keep if watertight |
 | Second component | under 10% of the main one | flag as possibly multifocal; keep the main one |

@@ -1,6 +1,6 @@
 # CGMRNet v2 — project context
 
-Last updated: 2026-11-26. Start here. Authority runs `protocol/PROTOCOL.md` (the study protocol) > `protocol/DECISIONS.md` (why each choice was made) > this file > `protocol/supplemental_context_kaggle_workflow.md`. The shared plan doc for supervisors is [CGMRNet v2 Experiment Plan](https://claude.ai/artifact/9G4PJEdzByLW4FGscVU4gs).
+Last updated: 2026-11-27. Start here. Authority runs `protocol/PROTOCOL.md` (the study protocol) > `protocol/DECISIONS.md` (why each choice was made) > this file > `protocol/supplemental_context_kaggle_workflow.md`. The shared plan doc for supervisors is [CGMRNet v2 Experiment Plan](https://claude.ai/artifact/9G4PJEdzByLW4FGscVU4gs).
 
 ---
 
@@ -10,19 +10,18 @@ Last updated: 2026-11-26. Start here. Authority runs `protocol/PROTOCOL.md` (the
 
 | State | Items |
 |---|---|
-| Done | Cohort and folds; MAMA-MIA clinical import (study cohort 1,427; chemotherapy classes); B1 refit; geometry pipeline and its I-SPY1 pilot; final direction, protocol draft, decision log, plan doc |
-| Code written and tested (54 tests) | Method 1 frame, Method 2, Method 4; baselines B2, B3, B5, B6, B7; the B7 stability filter; radiomics; crops; gates; ablation switches; Kaggle bundle and notebook; MAMA-MIA image loader (`mamamia.load_case`, `sources`) and the Kaggle CPU feature kernel (`kaggle/features_run.py`) |
-| Running on Kaggle (account masudhasansakib, from 2026-11-26) | `cgmrnet-v2-features-radiomics` and `cgmrnet-v2-features-geometry` (geometry, crops, robustness settings, and the 2 mm closed versions) for the 1,427 and NACT-Pilot, on CPU; `cgmrnet-v2-automatic-masks`: out-of-fold nnU-Net masks for all 1,506 MAMA-MIA cases on 2 × T4 |
-| Waiting | Geometry from the automatic masks (`--steps auto auto_closed`, after the masks); QA (`cgmr.qa`) and robustness ICCs; licence check before any upload with labels; the professor's rejection comments; protocol freeze (end of week 3); every model run |
+| Done | Cohort and folds; MAMA-MIA clinical import (study cohort 1,427; chemotherapy classes); B1 refit; geometry pipeline and its I-SPY1 pilot; final direction, protocol draft, decision log, plan doc; **Kaggle feature build** (radiomics, expert geometry, crops, robustness settings, 2 mm closed versions, out-of-fold automatic masks and their geometry; NACT-Pilot included); **QA** (spacing rule passes; topology contingency applies, so B7 and Method 4 use the closed geometry); **B7's stable list** (10 of 20 shape features); segmentation-quality table; **second-repair patch merged** (closed expert geometry: 22 meshes rebuilt, 1 excluded from shape analyses, key 427; B7's list unchanged) |
+| Code written and tested (64 tests) | Method 1 frame, Method 2, Method 4; baselines B2, B3, B5, B6, B7; the B7 stability filter; radiomics; crops; gates; ablation switches; Kaggle bundle and notebook; MAMA-MIA image loader (`mamamia.load_case`, `sources`) and the Kaggle CPU feature kernel (`kaggle/features_run.py`); the second mesh repair and the patch merge (`cgmr.merge_geometry`) |
+| Running on Kaggle (account masudhasansakib) | nothing |
+| Waiting | Licence check before any upload with labels; the professor's rejection comments; protocol freeze (end of week 3); every model run |
 
 Smoke runs use BreastDCEDL masks or synthetic cases and are code tests only: nobody has read an accuracy number from an image model.
 
 **Next steps:**
 
-1. When the automatic masks finish, run the `auto` and `auto_closed` geometry steps on Kaggle with that kernel attached (`--kernel-sources masudhasansakib/cgmrnet-v2-automatic-masks`).
-2. Download the zips into `C:\BDCL\outputs`; run `cgmr.qa` (spacing rule, topology contingency) and `cgmr.robustness` (B7's stable list, all perturbations including mask source).
-3. End of week 3: freeze the protocol, hash it, commit it.
-4. Week 4: baselines on the real data, then gate 1.
+1. After the owner's licence check: upload the tables-only bundle as a private Kaggle dataset for the GPU runs (B5, B6, Methods 2 and 4); the crops stay in the `cgmrnet-v2-features-geometry` output.
+2. End of week 3: freeze the protocol, hash it, commit it.
+3. Week 4: baselines on the real data (B2, B3 on `radiomics/mamamia-expert`, B7 on the closed geometry's stable list), then gate 1.
 
 ---
 
@@ -65,7 +64,10 @@ Smoke runs use BreastDCEDL masks or synthetic cases and are code tests only: nob
 
 - **Study images (from 2026-11-26)** are MAMA-MIA's own NIfTI volumes: pre = first phase, early = second, late = last; slice axis (the thickest) first; a 256 × 256 in-plane window around the tumour, as MinCrop; spacing from the NIfTI header, checked against the BreastDCEDL metadata.
 - **Study masks** are MAMA-MIA's expert masks; automatic masks serve robustness, H6, S7 and the segmentation-quality table. The automatic masks come from MAMA-MIA's five nnU-Net fold models run out of fold (first post-contrast phase, no mirroring), cut to the expert window. MAMA-MIA's own "preliminary automatic segmentations" are not used: experts rated them and they agree with the expert masks at median Dice 0.90.
-- **Topology:** in the smoke run all 7 expert masks were not genus 0, so the pre-declared 2 mm closing (`--close-mm 2`, folders `*_close2`) is built for all patients; `cgmr.qa` reads the rule from the full run.
+- **Topology:** 87.7% of expert masks are not genus 0, so the pre-declared 2 mm closing applies (folders `*_close2`); after it 72.7% are still not genus 0, because a 2 mm ball does not bridge gaps across 2–3 mm slices.
+- **Mesh reproducibility:** the closed, automatic and robustness geometries rebuild bit for bit on another Kaggle machine; the unclosed expert geometry does not for about 1 in 6 patients (1–4 vertices; shape features ≤ 1.1%). Shape-excluded meshes after the second repair: key 427 (closed expert), 269 and 333 (unclosed), 1118 (automatic, closed).
+- **Spacing:** header in-plane spacing matches BreastDCEDL within 2% in 97.5% of patients (rule ≥ 95%); the 36 outliers have non-square pixels. Duke's header slice spacing is half BreastDCEDL's `slice_thick`; mask volumes confirm the header.
+- **Automatic masks:** median Dice 0.865 against the expert masks (I-SPY2 0.878, Duke 0.828, I-SPY1 0.828); 2 patients have an empty mask (keys 324 and 778) and sit out H6 and S7.
 - **MAMA-MIA:** 1,506 cases (I-SPY1 171, I-SPY2 980, Duke 291, NACT-Pilot 64), CC BY-NC 4.0. We use the unofficial Kaggle copy `lethanhbinh2003/mama-mia-2025` (files named `.niigz`): images, expert masks, the clinical table and five nnU-Net fold models (`kfold_splits.csv`), but no automatic masks. Its pCR, HR and HER2 agree with ours for every matched patient. NACT-Pilot keys are 10000 + case number.
 - **BreastDCEDL MinCrop** arrays are `(Z, 256, 256)` with identity affines and spongy enhancement masks (only 2 of 172 I-SPY1 masks are genus 0); Duke has none. They are used to build and test code only.
 - **Menopause** is missing for every I-SPY1 patient, so it reveals the trial: never used.
@@ -109,9 +111,9 @@ It gives spacing-correct meshes and millimetre distances, true 3D peritumoral sh
 
 1. Keep the largest face-connected component (flag a second ≥ 10%); fill enclosed cavities (the outer margin is the surface of interest).
 2. Pad by 2 voxels; scikit-image marching cubes at level 0.5 with the header spacing; coordinates in `(z, y, x)` mm.
-3. PyMeshLab: repair non-manifold edges and vertices, close holes, isotropic remeshing to 1.0 mm, Taubin smoothing (λ 0.5, μ −0.53, 10 steps).
+3. PyMeshLab: repair non-manifold edges and vertices, close holes, isotropic remeshing to 1.0 mm, Taubin smoothing (λ 0.5, μ −0.53, 10 steps). A mesh that then fails the edge- or vertex-manifold check is repaired once more (no remeshing); if it is still not watertight and edge-manifold it loses its shape row (`excluded_shape`) but keeps its surface and voxel inputs.
 4. Curvature: own NumPy quadric fit over vertices within 5 mm. One-ring discrete estimators failed the sphere test at 1 mm edges, and MeshLab's scale-dependent quadric filter crashed on real meshes.
-5. QA per protocol section 7 (sphere test, spacing, crop truncation, watertight and edge-manifold, volume agreement, topology, second component). Pre-declared contingency: if most MAMA-MIA expert masks are not genus 0, B7 and Method 4 use a 2 mm closing.
+5. QA per protocol section 7 (sphere test, spacing, crop truncation, watertight and edge-manifold, volume agreement, topology, second component). Pre-declared contingency: if most MAMA-MIA expert masks are not genus 0, B7 and Method 4 use a 2 mm closing. **It applies:** 87.7% of expert masks are not genus 0 (72.7% after closing), so B7 and Method 4 read `geometry/mamamia-expert_default_close2`.
 6. Outputs per setting: `mesh_qa.csv`, `shape_features.csv` (20 features), `shells.csv`, `surface_profiles/<key>.npz`, `habitat_inputs/<key>.npz`, `meshes/<pid>.ply`.
 
 ### 7.3 Method 4 inputs and model
@@ -120,7 +122,7 @@ It gives spacing-correct meshes and millimetre distances, true 3D peritumoral sh
 
 ### 7.4 Robustness and B7
 
-200 of the 1,427, each trial in proportion to its size (137 I-SPY2, 39 Duke, 24 I-SPY1; seed 2026). Settings varied one at a time: automatic instead of expert mask, mask edge ±1 voxel (`erode1`, `dilate1`), smoothing 0 or 30 (`smooth0`, `smooth30`), remesh 0.7 or 1.5 mm (`remesh07`, `remesh15`). A shape feature enters B7 only if ICC(3,1) ≥ 0.75 under every setting (size features on a log scale). On the spongy pilot masks, 8 of 20 features passed ±1 voxel; the real list comes from MAMA-MIA masks.
+200 of the 1,427, each trial in proportion to its size (137 I-SPY2, 39 Duke, 24 I-SPY1; seed 2026). Settings varied one at a time: automatic instead of expert mask, mask edge ±1 voxel (`erode1`, `dilate1`), smoothing 0 or 30 (`smooth0`, `smooth30`), remesh 0.7 or 1.5 mm (`remesh07`, `remesh15`). A shape feature enters B7 only if ICC(3,1) ≥ 0.75 under every setting (size features on a log scale). On the spongy pilot masks, 8 of 20 features passed ±1 voxel. **MAMA-MIA result (closed geometry):** 10 of 20 pass every setting: `area_mm2`, `least_axis_mm`, `major_axis_mm`, `max_diameter_mm`, `minor_axis_mm`, `shape_index_mean`, `shape_index_p10`, `shape_index_sd`, `surface_to_volume`, `volume_mm3` (`outputs/robustness/mamamia-expert_default_close2/stable_features.json`). The automatic mask is the binding setting; curvedness fails it (ICC about 0.3).
 
 ---
 
@@ -138,7 +140,9 @@ It gives spacing-correct meshes and millimetre distances, true 3D peritumoral sh
 | `b1_clinical.py` | B1, and the clinical model reused by B2, B3, B7 and Method 1 | both |
 | `baselines.py` | B2 (log size), B3 (LASSO on radiomics), B7 (stable shape) | laptop |
 | `robustness.py` | ICC(3,1) over the 200-patient sample and B7's stable feature list | laptop |
-| `qa.py` | the pre-declared QA rules on a geometry folder (spacing check, topology contingency, errors, truncation) | laptop |
+| `qa.py` | the pre-declared QA rules on a geometry folder (spacing check, topology contingency, errors, second repairs, shape exclusions, truncation) | laptop |
+| `merge_geometry.py` | merges a patch run of the geometry builder into a full run; stops unless the control patients are reproduced (`--accept-gaps` records the gaps instead) | laptop |
+| `build_quality.py` | automatic vs expert masks: Dice, HD95, ASSD per trial | Kaggle CPU |
 | `build_radiomics.py` | MIRP IBSI radiomics: 6 images × tumour and 0–5 mm shell, 1 mm isotropic | Kaggle CPU |
 | `build_crops.py` | B5 slices (3 × RGB 224²) and B6 cubes (64 mm at 1 mm) | Kaggle CPU |
 | `fusion.py` | Method 1 frame, shared training loop, nested CV, command line, ablation switches (`--variant`: A1–A5, H2–H6, S1–S7) | both |
@@ -155,7 +159,7 @@ Every run writes `config.json` (code and protocol hashes), `inner_predictions.cs
 
 | Weeks | Dates | Work | State |
 |---|---|---|---|
-| 1–3 | 9–29 Nov | MAMA-MIA, B1 with chemotherapy, geometry and QA for all patients, robustness, radiomics, crops, protocol freeze | MAMA-MIA imported, B1 refit; features building on Kaggle; B8 dropped |
+| 1–3 | 9–29 Nov | MAMA-MIA, B1 with chemotherapy, geometry and QA for all patients, robustness, radiomics, crops, protocol freeze | MAMA-MIA imported, B1 refit; features built on Kaggle, QA done, B7 list fixed; B8 dropped |
 | 4 | 30 Nov–6 Dec | Baselines B2–B7 → gate 1 | code ready |
 | 5–7 | 7–27 Dec | Method 1 with Method 2, A1–A5 → gate 2 | code ready (ablations via `--variant`) |
 | 8–10 | 28 Dec–17 Jan | Methods 2 and 4 in full, H and S ablations, representation choice | Method 4 ready |
