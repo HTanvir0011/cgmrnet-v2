@@ -105,3 +105,5 @@ def test_bundle_holds_keys_not_patient_ids(tmp_path, cohort_and_folds):
     assert (bundle / 'cgmr' / 'fusion.py').exists() and (bundle / 'protocol' / 'PROTOCOL.md').exists()
     with pytest.raises(FileExistsError):
         build_bundle.build(tmp_path / 'root', tmp_path / 'geo', crops, bundle)
+    tables_only = build_bundle.build(tmp_path / 'root', None, None, tmp_path / 'tables_only')
+    assert tables_only['files'] == {} and (tmp_path / 'tables_only' / 'tables' / 'folds.csv').exists()

@@ -1,9 +1,11 @@
-"""Packs the Kaggle input (protocol section 8): tables keyed by integer patient key, Method 4's surface profiles,
-the B5/B6 crops, and the code and protocol, so GPU runs log the same code and protocol hashes as the laptop.
-Patient IDs are replaced by 'k<key>' and no NIfTI volume is included. Upload it only after the licence check.
+"""Packs the Kaggle input (protocol section 8): tables keyed by integer patient key, the code and protocol (so GPU
+runs log the same code and protocol hashes as the laptop) and, optionally, Method 4's surface profiles and the B5/B6
+crops. Features built on Kaggle stay there (attach the cgmrnet-v2-features-geometry output instead), so the usual
+bundle is tables, code and protocol only. Patient IDs are replaced by 'k<key>' and no NIfTI volume is included.
+Upload it only after the licence check.
 
-Run: python -m cgmr.build_bundle --geometry <output-dir>/geometry/<source>_default --crops <output-dir>/crops/<source>
-                                 --bundle C:/BDCL/kaggle_bundle
+Run: python -m cgmr.build_bundle --bundle C:/BDCL/kaggle_bundle
+     [--geometry <output-dir>/geometry/<source>_default --crops <output-dir>/crops/<source>]
 """
 import shutil
 import time
@@ -16,6 +18,7 @@ COLUMNS = ['key', 'trial', 'subtype', 'pcr', 'age', 'race_white', 'race_black', 
 
 
 def build(tables_root, geometry, crops, bundle):
+    """geometry and crops may be None: their files are then left out."""
     bundle = Path(bundle)
     if bundle.exists() and any(bundle.iterdir()):
         raise FileExistsError(f'{bundle} is not empty')
@@ -25,7 +28,10 @@ def build(tables_root, geometry, crops, bundle):
     cohort[COLUMNS].assign(pid=pseudo)[['pid'] + COLUMNS].to_csv(bundle / 'tables' / 'cohort.csv', index=False)
     folds.assign(pid=pseudo).to_csv(bundle / 'tables' / 'folds.csv', index=False)
     counts = {}
-    for source, target in [(Path(geometry) / 'surface_profiles', 'geometry/surface_profiles'), (Path(crops), 'image_crops')]:
+    for source, target in [(geometry and Path(geometry) / 'surface_profiles', 'geometry/surface_profiles'),
+                           (crops and Path(crops), 'image_crops')]:
+        if source is None:
+            continue
         (bundle / target).mkdir(parents=True)
         files = sorted(source.glob('*.npz'))
         for f in files:
@@ -44,8 +50,8 @@ def build(tables_root, geometry, crops, bundle):
 
 def main():
     parser = base_args(__doc__)
-    parser.add_argument('--geometry', type=Path, required=True, help='geometry folder holding surface_profiles/')
-    parser.add_argument('--crops', type=Path, required=True, help='folder of <key>.npz crops from cgmr.build_crops')
+    parser.add_argument('--geometry', type=Path, default=None, help='geometry folder holding surface_profiles/')
+    parser.add_argument('--crops', type=Path, default=None, help='folder of <key>.npz crops from cgmr.build_crops')
     parser.add_argument('--bundle', type=Path, required=True, help='new, empty folder to fill')
     args = parser.parse_args()
     manifest = build(args.output_dir, args.geometry, args.crops, args.bundle)
