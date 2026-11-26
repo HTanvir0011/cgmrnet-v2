@@ -161,3 +161,11 @@ Kaggle CPU runs on masudhasansakib, all 1,427 study patients and the 64 NACT-Pil
 | E1 design | **Non-negative stacking over B1's logit, with trial x subtype intercepts and an L2 penalty of 1; inner predictions cross-fitted** (`cgmr.ensemble`) | Non-negative weights stop collinear components from cancelling each other; the stratum intercepts keep the weights about within-subtype ranking, the pairs C_strat counts; a fixed penalty avoids another tuning layer; cross-fitting lets E1 compete fairly in the inner-CV choice. |
 | Final pipeline | **In each outer split, the best pooled inner-validation C_strat among Method 2, Method 4, Both and E1** | v1.0 only said "representation choice" (weeks 8-10). A per-split choice keeps the outer test untouched; one global choice would let each split's inner folds, which are other splits' test folds, steer it. |
 | Kaggle account | **taksimulhasandip from 2026-11-27**, at the owner's request; still one account at a time, and its unrelated kernels are left alone | The v2 kernels and their private outputs stay on masudhasansakib, which the new account cannot read, so its jobs rebuild their inputs from the public MAMA-MIA copy (crops first, commit 3742adc). |
+
+## Gate 1 (2026-11-27, inner-validation predictions only; outer folds sealed)
+
+| Item | Result or decision | Reason |
+|---|---|---|
+| Runs | **B2, B3 and B7 on the laptop** under protocol v1.1 (frozen stamp checked by every run; commit d6f2fc1). B2 imputes 2 patients (keys 269 and 333, no unclosed shape row), B7 one (key 427) | Week 4 of the plan. B5, B6 and B9 follow on Kaggle. |
+| G1 | **Go:** B7 beats B1 in 5 of 5 outer splits (mean inner dC_strat +0.059), B3 in 5 of 5 (+0.033) | The pre-declared rule needs one imaging baseline above B1 in at least 3 of 5 splits. |
+| Size | **B2, size alone, gives +0.061 (5 of 5)**, as much as B7 | So far the within-subtype imaging signal is mostly tumour size. B2's row already asks "is imaging only measuring size?"; Methods 2 and 4 and E1 are read against B2 as well as B1, as the protocol's baseline table lays out. No rule changes: this is a result. |

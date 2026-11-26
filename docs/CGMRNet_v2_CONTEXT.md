@@ -15,13 +15,13 @@ Last updated: 2026-11-27. Start here. Authority runs `protocol/PROTOCOL.md` (the
 | Running on Kaggle (account taksimulhasandip from 2026-11-27) | `cgmrnet-v2-features-crops`: B5/B6/B9 crops rebuilt on the new account (label-free) |
 | Waiting | Licence check before any upload with labels; every model run. The supervisor approved the plan on 2026-11-27 and asked for more strategies: amendment v1.1 adds B9 (frozen MRI-CORE features) and E1 (stacked ensemble) |
 
-Smoke runs use BreastDCEDL masks or synthetic cases and are code tests only: nobody has read an accuracy number from an image model.
+**Gate 1 (2026-11-27, inner CV only): go.** B7 +0.059 and B3 +0.033 over B1 in 5 of 5 splits; B2 (size alone) +0.061, so the signal so far is mostly size. Outer folds stay sealed until gate 3.
 
 **Next steps:**
 
 1. When the crops job ends: B9's MRI-CORE embeddings on a Kaggle GPU kernel of the new account (label-free; log the weights' SHA-256), then `cgmr.baselines --model B9`.
 2. After the owner's licence check: upload the tables-only bundle as a private Kaggle dataset for the GPU runs (B5, B6, Methods 2 and 4); the crops are the output of `taksimulhasandip/cgmrnet-v2-features-crops`.
-3. Week 4: baselines on the real data (B2, B3 on `radiomics/mamamia-expert`, B7 on the closed geometry's stable list), then gate 1.
+3. Week 4 (done for B2, B3, B7; gate 1 go): add B9, then B5 and B6 after the licence check.
 4. Before the Method 4 GPU runs: save patient embeddings (needed by the trial-leakage test), add notebook launchers for Method 4's A1, A2, A4, A5, S6 and S7, and build full-cohort closed geometry under remesh07, remesh15 and smooth30 for S6 (Kaggle CPU).
 
 ---
