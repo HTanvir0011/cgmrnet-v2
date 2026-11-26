@@ -185,3 +185,25 @@ Kaggle CPU runs on masudhasansakib, all 1,427 study patients and the 64 NACT-Pil
 | B9 embeddings | **1,491 patients, 0 errors, 34.5 min on a Kaggle T4** (`taksimulhasandip/cgmrnet-v2-b9-mri-core`, commit 88d3b01). MRI-CORE commit 0f4f452; weights 435,830,190 bytes, SHA-256 0ca90aeba09568f2e10a2e9851d2f2e22b21796067f5dfc7d65548e1a3078276, downloaded 2026-11-26T21:44Z. Seed probe gap 0.0: every transformer block came from the checkpoint. Stored in `outputs/foundation/mri-core/` | The fallback rule did not apply. |
 | B9 | **dC_strat over B1 > 0 in 4 of 5 splits, but small** (0.010, 0.003, 0.018, -0.003, 0.030; mean +0.012). G1 stays a go; B5 and B6 still missing | A general MRI representation, frozen, carries little within-subtype signal here: less than radiomics (+0.033) and far less than size (+0.061). |
 | Interim E1 | **Run on the 4 components so far (B3, B7, B9, M2; B5, B6, M4 missing).** Cross-fitted inner C_strat 0.663 on average vs B2's 0.655: above B2 in 4 of 5 splits (-0.008, +0.010, +0.016, +0.014, +0.012). Weights lean on B7 (0.26-0.33), then Method 2 (0.08-0.31) | A first hint that something adds to size, about 0.01 and inner only, so a hint, not a result. `runs/E1/primary` is overwritten when the missing components exist. |
+
+## Method 2 ablations (2026-11-27, inner-validation predictions only; descriptive)
+
+| Item | Result or decision | Reason |
+|---|---|---|
+| Runs | **All ten Method 2 ablations of section 6 on the laptop** (A1-A5, H2, H3, H5-k2, H5-k4, H6; 1 h 50 min on CPU), full grid, same folds and paired B1; every run checked the v1.1 stamp and ran the main run's code (code hash 7270b278). H6 uses the automatic masks' unclosed geometry and leaves out keys 324 and 778 (no tumour found in the expert window), so it is compared on the same 1,425 patients. Summary: `python -m cgmr.ablations` writes `outputs/ablations/M2_primary_inner.csv` | Section 6. Refitting a config the main run also chose reproduced its inner C_strat to within 0.00002 (A3 and H5 in splits 0, 1 and 3): the runs are deterministic up to float noise. |
+| Pattern | **Habitats alone (H2) beat the full model in 5 of 5 splits (+0.012), and so does dropping FiLM (A2, +0.007).** Without B1's offset the image score falls below B1 (A4). λ, k, the fusion form and a jointly trained g_clin change little on average (within ±0.002). Automatic masks match expert masks (H6, -0.001). Every variant stays below B2 (size alone, 0.655) | Descriptive and inner only: shells and FiLM add nothing here, and Method 2's signal sits in the habitats. |
+| Decision | **No change: Method 2 stays the full model (H4) as frozen; H2 and A2 are not promoted** | The best of ten variants, picked after seeing them, has an inner score biased upward; the frozen pipeline (5.5) chooses only among Method 2, Method 4, Both and E1. Section 6 reports every ablation on the outer folds after G3, where H2 and A2 can be read without that bias. |
+
+| Variant | Change | Inner C_strat | dC_strat over B1 (splits >= 0.02) | Against Method 2: mean (per split) |
+|---|---|---|---|---|
+| Method 2 (H4) | Full model | 0.620 | +0.026 (3) | — |
+| A1 | Concatenation fusion | 0.621 | +0.027 (4) | +0.000 (+0.011, -0.005, +0.008, -0.013, +0.000) |
+| A2 | No FiLM | 0.627 | +0.033 (4) | +0.007 (+0.009, +0.013, +0.008, +0.003, +0.002) |
+| A3 | λ = 0 | 0.619 | +0.025 (3) | -0.001 (0.000, 0.000, -0.006, 0.000, 0.000) |
+| A4 | Image only, no g_clin | 0.586 | -0.008 (0) | -0.034 (-0.034, -0.030, -0.039, -0.026, -0.043) |
+| A5 | g_clin trained jointly | 0.622 | +0.028 (4) | +0.002 (+0.003, +0.004, +0.004, -0.007, +0.005) |
+| H2 | Habitats only | 0.633 | +0.039 (5) | +0.012 (+0.020, +0.015, +0.018, +0.001, +0.008) |
+| H3 | Shells only | 0.615 | +0.021 (2) | -0.005 (+0.011, -0.014, -0.009, -0.019, +0.004) |
+| H5-k2 | k = 2 | 0.618 | +0.025 (3) | -0.002 (-0.001, 0.000, -0.006, 0.000, -0.002) |
+| H5-k4 | k = 4 | 0.618 | +0.024 (4) | -0.002 (0.000, -0.008, +0.005, -0.008, 0.000) |
+| H6 | Automatic masks (1,425 patients) | 0.620 | +0.025 (3) | -0.001 (-0.003, -0.009, +0.009, -0.004, +0.003) |

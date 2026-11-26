@@ -11,11 +11,11 @@ Last updated: 2026-11-27. Start here. Authority runs `protocol/PROTOCOL.md` (the
 | State | Items |
 |---|---|
 | Done | Cohort and folds; MAMA-MIA clinical import (study cohort 1,427; chemotherapy classes); B1 refit; geometry pipeline and its I-SPY1 pilot; final direction, protocol draft, decision log, plan doc; **Kaggle feature build** (radiomics, expert geometry, crops, robustness settings, 2 mm closed versions, out-of-fold automatic masks and their geometry; NACT-Pilot included); **QA** (spacing rule passes; topology contingency applies, so B7 and Method 4 use the closed geometry); **B7's stable list** (10 of 20 shape features); segmentation-quality table; **second-repair patch merged** (closed expert geometry: 22 meshes rebuilt, 1 excluded from shape analyses, key 427; B7's list unchanged); **protocol frozen** (v1.0 then amendment v1.1, both 2026-11-27, before any model result) |
-| Code written and tested (67 tests) | Method 1 frame, Method 2, Method 4; baselines B2, B3, B5, B6, B7; the B7 stability filter; radiomics; crops; gates; ablation switches; Kaggle bundle and notebook; MAMA-MIA image loader (`mamamia.load_case`, `sources`) and the Kaggle CPU feature kernel (`kaggle/features_run.py`); the second mesh repair and the patch merge (`cgmr.merge_geometry`); E1 (`cgmr.ensemble`) and B9's runner (`cgmr.baselines --model B9`) |
-| Running | Laptop: Method 2's ten ablations (A1-A5, H2-H6; logs `runs/logs/M2-<variant>.log`). Kaggle (taksimulhasandip, from 2026-11-27): B9 done (`cgmrnet-v2-b9-mri-core`), from the crops rebuilt there (`cgmrnet-v2-features-crops`: 1,491 patients, 0 errors, same 2,286.5 MB as the first build). Method 2 done (`runs/M2/primary`) |
+| Code written and tested (70 tests) | Method 1 frame, Method 2, Method 4; baselines B2, B3, B5, B6, B7; the B7 stability filter; radiomics; crops; gates; ablation switches; Kaggle bundle and notebook; MAMA-MIA image loader (`mamamia.load_case`, `sources`) and the Kaggle CPU feature kernel (`kaggle/features_run.py`); the second mesh repair and the patch merge (`cgmr.merge_geometry`); E1 (`cgmr.ensemble`), B9's runner (`cgmr.baselines --model B9`) and the ablation summary (`cgmr.ablations`) |
+| Running | Nothing. Done on the laptop: Method 2 (`runs/M2/primary`) and its ten ablations (`runs/M2-<variant>/primary`, logs `runs/logs/M2-<variant>.log`, summary `ablations/M2_primary_inner.csv`). Done on Kaggle (taksimulhasandip, from 2026-11-27): B9 (`cgmrnet-v2-b9-mri-core`), from the crops rebuilt there (`cgmrnet-v2-features-crops`: 1,491 patients, 0 errors, same 2,286.5 MB as the first build) |
 | Waiting | Licence check before any upload with labels; every model run. The supervisor approved the plan on 2026-11-27 and asked for more strategies: amendment v1.1 adds B9 (frozen MRI-CORE features) and E1 (stacked ensemble) |
 
-**Gate 1 (2026-11-27, inner CV only): go.** B7 +0.059 and B3 +0.033 over B1 in 5 of 5 splits; B2 (size alone) +0.061, so the signal so far is mostly size. Outer folds stay sealed until gate 3. **Gate 2: go at the threshold** (Method 2 >= +0.02 over B1 in 3 of 5 splits, mean +0.026), but Method 2 is below B2 in every split: it sees no absolute size by design, so E1 (which includes B7's size features) is the test of anything beyond size. B9 (MRI-CORE, 1,491 embedded, weights SHA-256 0ca90aeb...) adds only +0.012 (4 of 5 splits). Interim E1 on B3, B7, B9 and Method 2: inner C_strat 0.663 vs B2's 0.655, above B2 in 4 of 5 splits.
+**Gate 1 (2026-11-27, inner CV only): go.** B7 +0.059 and B3 +0.033 over B1 in 5 of 5 splits; B2 (size alone) +0.061, so the signal so far is mostly size. Outer folds stay sealed until gate 3. **Gate 2: go at the threshold** (Method 2 >= +0.02 over B1 in 3 of 5 splits, mean +0.026), but Method 2 is below B2 in every split: it sees no absolute size by design, so E1 (which includes B7's size features) is the test of anything beyond size. B9 (MRI-CORE, 1,491 embedded, weights SHA-256 0ca90aeb...) adds only +0.012 (4 of 5 splits). Interim E1 on B3, B7, B9 and Method 2: inner C_strat 0.663 vs B2's 0.655, above B2 in 4 of 5 splits. **Method 2's ablations (descriptive):** habitats alone (H2) and no FiLM (A2) beat the full model in 5 of 5 splits (+0.012, +0.007), the image score alone falls below B1 (A4), automatic masks match expert ones (H6, -0.001), and every variant stays below B2; Method 2 stays as frozen.
 
 **Next steps:**
 
@@ -150,6 +150,8 @@ It gives spacing-correct meshes and millimetre distances, true 3D peritumoral sh
 | `method2.py`, `method4.py` | Methods 2 and 4 | laptop, Kaggle |
 | `b5_vit.py`, `b6_resnet3d.py` | B5 (retrained BreastDCEDL ViT-B/16) and B6 (3D ResNet-10), image only | Kaggle |
 | `gates.py` | gates 1 and 2 from inner-validation predictions | laptop |
+| `ensemble.py` | E1, the stacked ensemble over B1 (amendment v1.1) | laptop |
+| `ablations.py` | inner-validation summary of a model's ablations against its main run and B1 (descriptive) | laptop |
 | `build_bundle.py`, `kaggle/` | Kaggle input bundle (keys, derived tensors, code, protocol), GPU notebook, the CPU feature kernel (`build_features_kernel.py`, `features_run.py`), the automatic-mask kernel (`build_nnunet_kernel.py`, `nnunet_run.py`) | laptop → Kaggle |
 
 Every run writes `config.json` (code and protocol hashes), `inner_predictions.csv` (with B1's paired prediction), `selection.json` and `predictions.csv`. Outer-fold predictions stay unsummarised until gate 3.
@@ -161,9 +163,9 @@ Every run writes `config.json` (code and protocol hashes), `inner_predictions.cs
 | Weeks | Dates | Work | State |
 |---|---|---|---|
 | 1–3 | 9–29 Nov | MAMA-MIA, B1 with chemotherapy, geometry and QA for all patients, robustness, radiomics, crops, protocol freeze | MAMA-MIA imported, B1 refit; features built on Kaggle, QA done, B7 list fixed; B8 dropped; protocol v1.0 frozen 27 Nov |
-| 4 | 30 Nov–6 Dec | Baselines B2–B7 → gate 1 | code ready |
-| 5–7 | 7–27 Dec | Method 1 with Method 2, A1–A5 → gate 2 | code ready (ablations via `--variant`) |
-| 8–10 | 28 Dec–17 Jan | Methods 2 and 4 in full, H and S ablations, representation choice | Method 4 ready |
+| 4 | 30 Nov–6 Dec | Baselines B2–B7 → gate 1 | B2, B3, B7 and B9 done, gate 1 go (27 Nov); B5 and B6 wait on the licence check |
+| 5–7 | 7–27 Dec | Method 1 with Method 2, A1–A5 → gate 2 | done 27 Nov: gate 2 go at the threshold; A1–A5 run |
+| 8–10 | 28 Dec–17 Jan | Methods 2 and 4 in full, H and S ablations, representation choice | H ablations done 27 Nov; Method 4 code ready, its runs wait on the licence check |
 | 11 | 18–24 Jan | Robustness, trial-leakage test, figures | to build |
 | 12 | 25–31 Jan | Gate 3 freeze; LOTO; NACT-Pilot once | — |
 | 13–14 | 1–14 Feb | Writing, TRIPOD+AI and CLAIM, release | — |
