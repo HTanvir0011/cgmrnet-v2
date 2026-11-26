@@ -38,9 +38,19 @@ def process(job):
         record['touches_crop_border'] = bool(raw[[0, -1]].any() or raw[:, [0, -1]].any() or raw[:, :, [0, -1]].any())
         mask, second = g.outer_margin_mask(g.close_mask(g.move_edge(raw, MASK_EDGE.get(setting, 0)), spacing, close_mm))
         verts, faces = g.clean_mesh(*g.mask_to_mesh(mask, spacing), **SETTINGS[setting])
-        record.update(g.mesh_qa(verts, faces, mask, spacing, second))
+        qa = g.mesh_qa(verts, faces, mask, spacing, second)
+        record['repair_rounds'] = 1
+        if not (qa['closed_edge_manifold'] and qa['vertex_manifold']):  # protocol 7.3: repair once more
+            verts, faces = g.repair_mesh(verts, faces)
+            qa = g.mesh_qa(verts, faces, mask, spacing, second)
+            record['repair_rounds'] = 2
+        record.update(qa)
+        # still not watertight and edge-manifold: excluded from the shape analyses (no shape row, so B7 imputes it
+        # and the ICCs leave it out); the surface and voxel inputs sample the image and are kept (DECISIONS)
+        record['excluded_shape'] = not qa['closed_edge_manifold']
         k1, k2 = g.vertex_curvature(verts, faces)
-        shape = {'pid': row.pid, 'key': int(row.key), **g.shape_features(verts, faces, mask, spacing, k1, k2)}
+        shape = None if record['excluded_shape'] else \
+            {'pid': row.pid, 'key': int(row.key), **g.shape_features(verts, faces, mask, spacing, k1, k2)}
         maps, tissue = g.kinetic_maps(*images)
         pts, nrm, vid, outward = g.surface_points(verts, faces, mask, spacing, seed=int(row.key))
         values, flags = g.surface_profiles(maps, mask, pts, nrm, spacing)
@@ -101,7 +111,8 @@ def main():
     if len(ok):
         ratio = (ok.vol_mask_ml / ok.tum_vol_meta).dropna()  # BreastDCEDL's volume is known on the laptop only
         summary.update({
-            'pass_qa': int(ok.pass_qa.sum()), 'flag_topology': int(ok.flag_topology.sum()),
+            'pass_qa': int(ok.pass_qa.sum()), 'repaired_twice': int((ok.repair_rounds == 2).sum()),
+            'excluded_shape': int(ok.excluded_shape.sum()), 'flag_topology': int(ok.flag_topology.sum()),
             'flag_multifocal': int(ok.flag_multifocal.sum()),
             'touches_crop_border': int(ok.touches_crop_border.sum()),
             'vol_err_pct_median_abs': float(ok.vol_err_pct.abs().median()),

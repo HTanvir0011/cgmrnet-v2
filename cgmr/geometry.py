@@ -99,6 +99,17 @@ def clean_mesh(verts, faces, edge_mm=1.0, smooth_steps=10):
     return orient_outward(mesh.vertex_matrix().copy(), mesh.face_matrix().astype(np.int64))
 
 
+def repair_mesh(verts, faces):
+    """The protocol's second repair (7.3) for a cleaned mesh that fails the manifold checks: non-manifold edges and
+    vertices, then holes; no remeshing or smoothing, so a mesh that passes is never touched."""
+    ms = _meshset(verts, faces)
+    ms.meshing_repair_non_manifold_edges()
+    ms.meshing_repair_non_manifold_vertices()
+    ms.meshing_close_holes()
+    mesh = ms.current_mesh()
+    return orient_outward(mesh.vertex_matrix().copy(), mesh.face_matrix().astype(np.int64))
+
+
 CURVATURE_SCALE_MM = 5.0
 
 

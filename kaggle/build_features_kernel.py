@@ -44,6 +44,8 @@ def main():
     parser.add_argument('--name', required=True, help='the kernel is cgmrnet-v2-features-<name>')
     parser.add_argument('--steps', nargs='+', required=True, choices=sorted(features_run.STEPS))
     parser.add_argument('--smoke', action='store_true', help='7 cases: one robustness and one other case per trial')
+    parser.add_argument('--keys', type=int, nargs='+', default=None,
+                        help='only these patients, e.g. a patch run merged back with cgmr.merge_geometry')
     parser.add_argument('--tables-root', type=Path, default=Path('C:/BDCL/outputs'))
     parser.add_argument('--clinical', type=Path, default=Path('C:/BDCL/data/mama_mia/clinical_and_imaging_info.xlsx'))
     parser.add_argument('--kernel-sources', nargs='*', default=[],
@@ -52,10 +54,16 @@ def main():
     args = parser.parse_args()
     import pandas as pd
     cases = kaggle_cases(args.tables_root, pd.read_excel(args.clinical, sheet_name='dataset_info'))
+    if args.keys:
+        unknown = set(args.keys) - set(cases.key)
+        if unknown:
+            parser.error(f'keys not in the case table: {sorted(unknown)}')
+        cases = cases[cases.key.isin(args.keys)].reset_index(drop=True)
     changes = subprocess.run(['git', '-C', str(REPO), 'status', '--porcelain', 'cgmr', 'protocol'],
                              capture_output=True, text=True).stdout.strip()
     build = {'git_commit': git_commit(), 'uncommitted_changes': bool(changes), 'code_sha256': code_sha256(),
-             'cases': len(cases), 'cases_by_trial': cases.trial.value_counts().to_dict()}
+             'cases': len(cases), 'cases_by_trial': cases.trial.value_counts().to_dict(),
+             'keys': sorted(int(k) for k in args.keys) if args.keys else None}
     source = Path(features_run.__file__).read_text(encoding='utf-8')
     assert source.count('CODE_ZIP = None') == 1 and source.count('CONFIG = None') == 1
     config = json.dumps({'steps': args.steps, 'smoke': args.smoke})

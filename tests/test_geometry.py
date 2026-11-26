@@ -108,3 +108,14 @@ def test_close_mask_fills_a_thin_tunnel():
     assert closed.sum() - mask.sum() < 0.02 * mask.sum()
     verts, faces = g.clean_mesh(*g.mask_to_mesh(closed, SPACING))
     assert g.mesh_qa(verts, faces, closed, SPACING, 0.0)['euler_characteristic'] == 2
+
+
+def test_second_repair_splits_a_pinched_vertex():
+    mask, verts, faces = sphere_mesh(8.0)
+    top, bottom = np.argmax(verts[:, 2]), np.argmin(verts[:, 2])
+    index = np.arange(len(verts)) + len(verts)
+    index[bottom] = top  # a second sphere sitting on the first, sharing one vertex
+    pinched = np.vstack([verts, verts + verts[top] - verts[bottom]]), np.vstack([faces, index[faces]])
+    assert not g.mesh_qa(*pinched, mask, SPACING, 0.0)['vertex_manifold']
+    qa = g.mesh_qa(*g.repair_mesh(*pinched), mask, SPACING, 0.0)
+    assert qa['vertex_manifold'] and qa['closed_edge_manifold']

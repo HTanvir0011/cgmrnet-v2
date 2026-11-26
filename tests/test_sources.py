@@ -94,6 +94,7 @@ def test_builders_run_on_a_mama_mia_case(tmp_path):
     assert record['error'] == ''
     assert abs(record['vol_mask_ml'] - 4 / 3 * np.pi * 12 * 10 * 8 / 1000) < 0.1 * 4.02
     assert np.isnan(record['tum_vol_meta']) and not record['touches_crop_border'] and shape_row['key'] == 7
+    assert record['repair_rounds'] == 1 and not record['excluded_shape']
     with np.load(out / 'surface_profiles' / '7.npz') as f:
         assert f['features'].shape[0] == 2048 and np.isfinite(f['features']).all()
     assert (out / 'habitat_inputs' / '7.npz').exists() and (out / 'meshes' / 'DUKE_001.ply').exists()
@@ -104,3 +105,27 @@ def test_builders_run_on_a_mama_mia_case(tmp_path):
     with np.load(crops / '7.npz') as f:
         assert f['slices'].shape == (3, 3, 224, 224) and f['cube'].shape == (3, 64, 64, 64)
         assert f['slices'][:, 1].mean() > f['slices'][:, 0].mean()  # the early phase enhances
+
+
+def test_a_mesh_still_open_after_the_second_repair_loses_only_its_shape_row(tmp_path, monkeypatch):
+    shape, zooms = (60, 60, 16), (0.8, 0.8, 2.0)
+    x, y, z = np.meshgrid(*[(np.arange(n) - n / 2) * s for n, s in zip(shape, zooms)], indexing='ij')
+    tumour = (x / 10) ** 2 + (y / 9) ** 2 + (z / 7) ** 2 <= 1
+    pre = np.full(shape, 100, np.float32)
+    write_case(tmp_path / 'mama_mia', 'DUKE_002', [pre, pre + 80 * tumour, pre + 60 * tumour], tumour, zooms)
+    clean = build_geometry.g.clean_mesh
+
+    def with_a_fin(*args, **kwargs):  # a triangle hanging off one edge: not edge-manifold
+        verts, faces = clean(*args, **kwargs)
+        a, b = faces[0, :2]
+        return np.vstack([verts, verts[[a, b]].mean(0) + 3.0]), np.vstack([faces, [[a, b, len(verts)]]])
+
+    monkeypatch.setattr(build_geometry.g, 'clean_mesh', with_a_fin)
+    monkeypatch.setattr(build_geometry.g, 'repair_mesh', lambda verts, faces: (verts, faces))  # a repair that fails
+    out = tmp_path / 'geometry'
+    for sub in ('surface_profiles', 'habitat_inputs', 'meshes'):
+        (out / sub).mkdir(parents=True)
+    row = SimpleNamespace(pid='DUKE_002', key=8, trial='duke', mama_mia_id='DUKE_002')
+    record, shape_row, shells = build_geometry.process((row, ('mamamia', tmp_path / 'mama_mia'), out, 'default', 0))
+    assert record['error'] == '' and record['repair_rounds'] == 2 and record['excluded_shape']
+    assert shape_row is None and shells and (out / 'surface_profiles' / '8.npz').exists()
