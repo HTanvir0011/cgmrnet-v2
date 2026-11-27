@@ -60,6 +60,9 @@ class LinearEncoder(torch.nn.Module):
     def forward(self, x, code):
         return self.linear(x).squeeze(-1)
 
+    def embed(self, x, code):
+        return x[:, :2]
+
 
 class ZeroInputs:
     """An image-only method whose inputs are all zero, so its score cannot differ between patients."""
@@ -84,6 +87,39 @@ def test_image_only_models_ignore_b1_but_keep_it_as_the_reference(cohort_and_fol
     b1, _ = b1_run(cohort, folds, 'primary')
     merged = predictions.merge(b1[['pid', 'p']], on='pid', suffixes=('', '_b1_file'))
     np.testing.assert_allclose(merged.p_b1, merged.p_b1_file, atol=1e-6)
+
+
+def test_outer_splits_run_apart_merge_into_one_run_with_embeddings(tmp_path, cohort_and_folds):
+    import pandas as pd
+    from cgmr.common import save_json
+    cohort, folds = cohort_and_folds
+    method, grid, quiet = ZeroInputs(len(cohort)), {'lam0': {'lam': 0.0}}, (lambda *_: None)
+    whole = fusion.run_nested(method, cohort, folds, 'primary', grid, 'cpu', log=quiet)
+    run = tmp_path / 'T' / 'primary'
+    for outers in (['0', '1', '2'], ['3', '4']):  # one part per GPU
+        rows, part = [], run / f"part-{'-'.join(outers)}"
+        predictions, inner, selection = fusion.run_nested(method, cohort, folds, 'primary', grid, 'cpu', log=quiet,
+                                                          outers=outers, embeddings=rows)
+        part.mkdir(parents=True)
+        save_json(part / 'config.json', {'model': 'T', 'variant': None, 'analysis': 'primary', 'grid': grid,
+                                         'geometry': 'g', 'patients': len(cohort), 'all_outers': list('01234'),
+                                         'code_sha256': 'c', 'protocol_sha256': 'p', 'outers': outers,
+                                         'device': 'cpu', 'started': 't'})
+        predictions.to_csv(part / 'predictions.csv', index=False)
+        inner.to_csv(part / 'inner_predictions.csv', index=False)
+        save_json(part / 'selection.json', selection)
+        fusion.save_embeddings(part / 'embeddings.npz', rows)
+    (run / 'part-3-4').rename(tmp_path / 'aside')
+    with pytest.raises(ValueError):  # outer splits 3 and 4 missing
+        fusion.merge_parts(run)
+    (tmp_path / 'aside').rename(run / 'part-3-4')
+    fusion.merge_parts(run)
+    for name, frame in (('predictions.csv', whole[0]), ('inner_predictions.csv', whole[1])):
+        pd.testing.assert_frame_equal(pd.read_csv(run / name), frame.reset_index(drop=True), check_dtype=False)
+    with np.load(run / 'embeddings.npz') as z:  # each of the 20 fits embeds its validation and test patients
+        assert z['z'].shape == (8 * len(cohort), 2) and set(z['part']) == {'val', 'test'} and set(z['outer']) == set('01234')
+    with pytest.raises(FileExistsError):
+        fusion.merge_parts(run)
 
 
 def test_bundle_holds_keys_not_patient_ids(tmp_path, cohort_and_folds):

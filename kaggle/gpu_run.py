@@ -1,9 +1,10 @@
-"""Kaggle GPU kernel for the label-trained image baselines (protocol 5.1): B5 on cuda:0 and B6 on cuda:1, or one after
-the other on a single GPU.
+"""Kaggle GPU kernel for the label-trained models: the jobs kaggle/build_gpu_kernel.py embeds, one per GPU side by side,
+or one after the other on a single GPU. B5 and B6 read the crops kernel's output (crops.zip); Method 4 reads the closed
+surface profiles inside the bundle and runs its outer splits in two parts (--outers), merged at the end.
 
 Inputs: the private bundle from cgmr.build_bundle (dataset <user>/cgmrnet-v2-tensors, uploaded as bundle.zip after the
-licence check) and the crops kernel's output (crops.zip). The bundle's own cgmr/ code runs, so every run logs the
-bundle's code and protocol hashes. Writes runs/<model>/primary, the logs and run.json to /kaggle/working, and the runs
+licence check) and, for B5 and B6, the crops kernel's output. The bundle's own cgmr/ code runs, so every run logs the
+bundle's code and protocol hashes. Writes runs/<model>/<analysis>, the logs and run.json to /kaggle/working, and the runs
 again as runs.zip. Logs show epochs and timings only: outer-fold predictions stay sealed until gate 3.
 """
 import json
@@ -14,8 +15,9 @@ import time
 import zipfile
 from pathlib import Path
 
-JOBS = [('cgmr.b5_vit', 'b5.log'), ('cgmr.b6_resnet3d', 'b6.log')]
-BUILD = None  # the builder puts the code commit here
+JOBS = None  # the builder puts the jobs here: [[module, log, input ('crops' or 'geometry'), [extra arguments]], ...]
+BUILD = None  # and the code commit
+MERGE = 'import sys; from cgmr.fusion import merge_parts; merge_parts(sys.argv[1])'
 
 
 def unpacked(root, archive, marker, tmp):
@@ -35,29 +37,43 @@ def main():
     import torch
     work, tmp, started = Path('/kaggle/working'), Path('/kaggle/tmp'), time.time()
     bundle = unpacked('/kaggle/input', 'bundle.zip', 'MANIFEST.json', tmp / 'bundle')
-    crops = unpacked('/kaggle/input', 'crops.zip', 'crops/*/*.npz', tmp / 'features')
     manifest = json.loads((bundle / 'MANIFEST.json').read_text())
-    if not manifest['frozen'] or len(list(crops.glob('*.npz'))) < manifest['patients']:
-        raise RuntimeError(f'the bundle is not frozen or crops are missing: {manifest}')
+    inputs = {}
+    if any(job[2] == 'crops' for job in JOBS):
+        inputs['crops'] = unpacked('/kaggle/input', 'crops.zip', 'crops/*/*.npz', tmp / 'features')
+    if any(job[2] == 'geometry' for job in JOBS):
+        inputs['geometry'] = bundle / 'geometry'
+    found = {name: len(list((path / 'surface_profiles' if name == 'geometry' else path).glob('*.npz')))
+             for name, path in inputs.items()}
+    if not manifest['frozen'] or min(found.values()) < manifest['patients']:
+        raise RuntimeError(f'the bundle is not frozen or inputs are missing: {found}, {manifest}')
     gpus = torch.cuda.device_count()
-    record = {'started': time.strftime('%Y-%m-%dT%H:%M:%S'), 'build': BUILD, 'manifest': manifest,
+    record = {'started': time.strftime('%Y-%m-%dT%H:%M:%S'), 'build': BUILD, 'manifest': manifest, 'jobs': JOBS,
               'gpus': [torch.cuda.get_device_name(i) for i in range(gpus)]}
 
-    def launch(module, log, device):
-        return subprocess.Popen([sys.executable, '-m', module, '--geometry', str(crops), '--tables-root', str(bundle),
-                                 '--device', device], cwd=bundle, stdout=open(work / log, 'w'), stderr=subprocess.STDOUT)
+    def launch(job, device):
+        module, log, source, extra = job
+        return subprocess.Popen([sys.executable, '-m', module, '--geometry', str(inputs[source]), '--tables-root',
+                                 str(bundle), '--device', device, *extra], cwd=bundle, stdout=open(work / log, 'w'),
+                                stderr=subprocess.STDOUT)
 
-    if gpus > 1:
-        codes = [p.wait() for p in [launch(m, log, f'cuda:{i}') for i, (m, log) in enumerate(JOBS)]]
+    if gpus >= len(JOBS) > 1:
+        codes = [p.wait() for p in [launch(job, f'cuda:{i}') for i, job in enumerate(JOBS)]]
     else:
-        codes = [launch(m, log, 'cuda:0').wait() for m, log in JOBS]
-    record.update(exit=dict(zip([m for m, _ in JOBS], codes)), minutes=round((time.time() - started) / 60, 1))
+        codes = [launch(job, 'cuda:0').wait() for job in JOBS]
+    record.update(exit=dict(zip([job[1] for job in JOBS], codes)), minutes=round((time.time() - started) / 60, 1))
+    if not any(codes):  # join the --outers parts of each run
+        for run_dir in sorted({p.parent for p in (work / 'runs').glob('*/*/part-*')}):
+            with open(work / 'merge.log', 'a') as log:
+                code = subprocess.run([sys.executable, '-c', MERGE, str(run_dir)], cwd=bundle, stdout=log,
+                                      stderr=subprocess.STDOUT).returncode
+            record.setdefault('merged', {})[str(run_dir.relative_to(work))] = code
     (work / 'run.json').write_text(json.dumps(record, indent=2))
     if (work / 'runs').exists():
         shutil.make_archive(str(work / 'runs'), 'zip', work, 'runs')
     print(json.dumps({k: v for k, v in record.items() if k != 'manifest'}, indent=2))
-    if any(codes):
-        raise SystemExit(f"a job failed: {record['exit']}")
+    if any(codes) or any(record.get('merged', {}).values()):
+        raise SystemExit(f"a job or merge failed: {record['exit']}, {record.get('merged')}")
 
 
 if __name__ == '__main__':

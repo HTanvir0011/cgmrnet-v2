@@ -1,7 +1,8 @@
 """Method 4: kinetic surface profiles on the tumour mesh, a DGCNN inside the Method 1 frame (protocol 5.4).
 
-Run (Kaggle GPU): python -m cgmr.method4 --geometry <dir holding surface_profiles/>
-Writes <output-dir>/runs/M4/<analysis>/{config.json, inner_predictions.csv, predictions.csv, selection.json}.
+Run (Kaggle GPU): python -m cgmr.method4 --geometry <dir holding surface_profiles/> [--outers 0 1 2]
+Writes <output-dir>/runs/M4/<analysis>/{config.json, inner_predictions.csv, predictions.csv, selection.json,
+embeddings.npz}; with --outers, into a part-<outers> subfolder that cgmr.fusion.merge_parts joins with the others.
 """
 import numpy as np
 import torch
@@ -66,15 +67,18 @@ class DGCNN(nn.Module):
         self.drop = nn.Dropout(dropout)
         self.out = nn.Linear(128, 1)
 
-    def forward(self, x, code):
+    def embed(self, x, code):
+        """The pooled patient embedding (128 values), also saved for the trial-leakage test (protocol 7.5)."""
         idx, h, feats = knn(x[..., POSITION], K), x, []
         for i, (conv, film) in enumerate(zip(self.convs, self.films)):
             if i:
                 idx = knn(h, K)
             h = film(conv(h, idx), code)
             feats.append(h)
-        z, _ = self.pool(self.mix(torch.cat(feats, -1)))
-        return self.out(self.drop(z)).squeeze(-1)
+        return self.pool(self.mix(torch.cat(feats, -1)))[0]
+
+    def forward(self, x, code):
+        return self.out(self.drop(self.embed(x, code))).squeeze(-1)
 
 
 class Clouds:
@@ -120,6 +124,7 @@ class Method:
     """Method 4: kinetic surface profiles on the tumour mesh, a DGCNN inside the Method 1 frame (protocol 5.4)."""
     name = 'M4'
     ablations = 'AS'
+    embeds = True  # runs save patient embeddings for the trial-leakage test (protocol 7.5)
     defaults = {'lr': 1e-3, 'epochs': 60, 'patience': 10, 'dropout': 0.3}
     grid = {f'lam{lam:g}': {'lam': lam} for lam in fusion.LAMBDAS}
 

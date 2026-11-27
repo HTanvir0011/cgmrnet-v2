@@ -1,8 +1,10 @@
-"""Writes the Kaggle GPU kernel for B5 and B6 (kaggle/gpu_run.py with the build record embedded) and
-kernel-metadata.json: private, 2 x T4, Internet on for B5's ViT weights, with the private bundle dataset (uploaded after
-the licence check) and the crops kernel's output attached.
+"""Writes a Kaggle GPU kernel (kaggle/gpu_run.py with the jobs and the build record embedded) and kernel-metadata.json:
+private, 2 x T4, with the private bundle dataset attached (uploaded after the licence check).
+  --jobs b5b6: B5 and B6 side by side, with the crops kernel's output attached and Internet on for B5's ViT weights.
+  --jobs m4:   Method 4's outer splits 0-2 and 3-4 side by side (one process could pass the 12 h session limit), from
+               the closed surface profiles inside the bundle; Internet off.
 
-Run: python kaggle/build_gpu_kernel.py --username <user> --out <empty folder>, then kaggle kernels push -p <folder>
+Run: python kaggle/build_gpu_kernel.py --username <user> --jobs m4 --out <empty folder>, then kaggle kernels push -p <folder>
 """
 import argparse
 import json
@@ -14,25 +16,34 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from cgmr.common import git_commit  # noqa: E402
 
+KERNELS = {  # --jobs: kernel slug, jobs ([module, log, input, extra arguments]), kernels whose output is attached
+    'b5b6': ('cgmrnet-v2-gpu-b5-b6', [['cgmr.b5_vit', 'b5.log', 'crops', []], ['cgmr.b6_resnet3d', 'b6.log', 'crops', []]],
+             ['cgmrnet-v2-features-crops']),
+    'm4': ('cgmrnet-v2-gpu-m4', [['cgmr.method4', 'm4_outers012.log', 'geometry', ['--outers', '0', '1', '2']],
+                                 ['cgmr.method4', 'm4_outers34.log', 'geometry', ['--outers', '3', '4']]], []),
+}
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--username', required=True)
+    parser.add_argument('--jobs', required=True, choices=sorted(KERNELS))
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
+    slug, jobs, kernels = KERNELS[args.jobs]
     changes = subprocess.run(['git', '-C', str(REPO), 'status', '--porcelain', 'kaggle/gpu_run.py'],
                              capture_output=True, text=True).stdout.strip()
     build = {'git_commit': git_commit(), 'uncommitted_changes': bool(changes)}
     source = (REPO / 'kaggle' / 'gpu_run.py').read_text(encoding='utf-8')
-    assert source.count('BUILD = None') == 1
-    slug = 'cgmrnet-v2-gpu-b5-b6'
+    assert source.count('BUILD = None') == 1 and source.count('JOBS = None') == 1
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / 'gpu_run.py').write_text(source.replace('BUILD = None', f'BUILD = {build!r}'), encoding='utf-8')
+    (args.out / 'gpu_run.py').write_text(source.replace('BUILD = None', f'BUILD = {build!r}')
+                                         .replace('JOBS = None', f'JOBS = {jobs!r}'), encoding='utf-8')
     meta = {'id': f'{args.username}/{slug}', 'title': slug, 'code_file': 'gpu_run.py', 'language': 'python',
             'kernel_type': 'script', 'is_private': 'true', 'enable_gpu': 'true', 'enable_tpu': 'false',
-            'enable_internet': 'true', 'machine_shape': 'NvidiaTeslaT4',
+            'enable_internet': str(args.jobs == 'b5b6').lower(), 'machine_shape': 'NvidiaTeslaT4',
             'dataset_sources': [f'{args.username}/cgmrnet-v2-tensors'], 'competition_sources': [],
-            'kernel_sources': [f'{args.username}/cgmrnet-v2-features-crops'], 'model_sources': []}
+            'kernel_sources': [f'{args.username}/{k}' for k in kernels], 'model_sources': []}
     (args.out / 'kernel-metadata.json').write_text(json.dumps(meta, indent=2))
     print(f"wrote {args.out}: {slug}, commit {build['git_commit']}{' + uncommitted changes' if changes else ''}")
 

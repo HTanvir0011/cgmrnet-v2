@@ -6,6 +6,7 @@ Training scripts write outer-fold predictions but never summarise them: they sta
 """
 import contextlib
 import copy
+import json
 import math
 import time
 from pathlib import Path
@@ -207,6 +208,17 @@ def predict(model, data, idx, t, chunk=32, amp=False):
     return logit.float(), f.float()
 
 
+def embed(model, data, idx, t, chunk=32, amp=False):
+    """The encoder's pooled embeddings for patients idx, averaged over the inference views, as float16."""
+    model.eval()
+    zs = []
+    with torch.no_grad(), autocast(amp):
+        for start in range(0, len(idx), chunk):
+            b = idx[start:start + chunk]
+            zs.append(torch.stack([model.encoder.embed(v, t.code[b]).float() for v in data.views(b)]).mean(0))
+    return torch.cat(zs).cpu().numpy().astype(np.float16)
+
+
 def fit(model, data, tr, va, t, cfg, seed):
     """Stratum-balanced batches with prevalence-weighted BCE; early stopping on the validation objective.
     cfg['amp'] turns on float16 autocast on CUDA (B5, B6)."""
@@ -256,14 +268,16 @@ def run_tensors(cohort, clin, y, stratum, tr, device):
                            code=as_t(receptor_code(cohort, clin.fill)), weight=as_t(weight))
 
 
-def run_nested(method, cohort, folds, analysis, grid, device, epochs=None, log=print, switches=None):
+def run_nested(method, cohort, folds, analysis, grid, device, epochs=None, log=print, switches=None, outers=None,
+               embeddings=None):
     """Every grid config trains on each inner run of an outer split; the config with the best pooled
     inner-validation C_strat is chosen, and the mean of its inner runs' test probabilities is the prediction.
-    `switches` (an ablation's) are merged into every config."""
+    `switches` (an ablation's) are merged into every config; `outers` restricts the run to those outer splits.
+    A list passed as `embeddings` receives every fit's validation and test embeddings (Method 4)."""
     y = cohort.pcr.to_numpy()
     stratum = np.unique(strata_key(cohort.trial, cohort.subtype), return_inverse=True)[1]
     base = cohort[['pid', 'key', 'trial', 'subtype', 'pcr']]
-    plan = list(split_plan(folds, analysis))
+    plan = [step for step in split_plan(folds, analysis) if outers is None or str(step[0]) in outers]
     inner, tests, selection = [], [], {}
     for outer in dict.fromkeys(o for o, *_ in plan):
         runs = [(r, tr, va, te) for o, r, tr, va, te in plan if o == outer]
@@ -294,6 +308,12 @@ def run_nested(method, cohort, folds, analysis, grid, device, epochs=None, log=p
                     te_i = torch.as_tensor(np.flatnonzero(te), device=device)
                     test_runs[name].append((torch.sigmoid(predict(model, data, te_i, t, amp=amp)[0]).cpu().numpy(),
                                             torch.sigmoid(t.b1[te_i]).cpu().numpy()))
+                if embeddings is not None:
+                    for part, mask in (('val', va), ('test', te)):
+                        if mask is not None:
+                            z = embed(model, data, torch.as_tensor(np.flatnonzero(mask), device=device), t, amp=amp)
+                            embeddings.append({'key': base.key.to_numpy()[mask], 'z': z, 'part': part,
+                                               'config': name, 'outer': outer, 'run': r})
                 log(f'{analysis} outer {outer} {name} run {r}: {info["epochs"]} epochs, {time.time() - started:.1f} s')
             pooled = pd.concat(parts)
             scores[name] = stratified_auc(pooled.pcr, pooled.p, strata_key(pooled.trial, pooled.subtype))
@@ -317,6 +337,44 @@ def without_inputs(cohort, folds, geometry):
             sorted(cohort.key[~keep].astype(int).tolist()))
 
 
+def save_embeddings(path, rows):
+    """One row per patient and fit: key, z (float16) and the fit's part ('val' or 'test'), config, outer and run."""
+    n = [len(r['key']) for r in rows]
+    np.savez_compressed(path, key=np.concatenate([r['key'] for r in rows]), z=np.concatenate([r['z'] for r in rows]),
+                        **{c: np.repeat([str(r[c]) for r in rows], n) for c in ('part', 'config', 'outer', 'run')})
+
+
+SAME = ('model', 'variant', 'analysis', 'grid', 'geometry', 'patients', 'all_outers', 'code_sha256', 'protocol_sha256')
+
+
+def merge_parts(run_dir):
+    """Joins the part-<outers> folders that --outers runs wrote (e.g. one per GPU) into the run folder itself."""
+    run_dir = Path(run_dir)
+    if (run_dir / 'inner_predictions.csv').exists():
+        raise FileExistsError(f'{run_dir} already holds a run')
+    parts = sorted(run_dir.glob('part-*'))
+    configs = [json.loads((p / 'config.json').read_text()) for p in parts]
+    outers = sorted(o for c in configs for o in c['outers'])
+    if not configs or any(c[k] != configs[0][k] for c in configs for k in SAME) or outers != sorted(configs[0]['all_outers']):
+        raise ValueError(f"{run_dir}: the parts are not one run split by outer splits: {[c['outers'] for c in configs]}")
+    for name in ('inner_predictions.csv', 'predictions.csv'):
+        if (parts[0] / name).exists():  # no predictions.csv in the external analysis
+            merged = pd.concat([pd.read_csv(p / name) for p in parts], ignore_index=True)
+            if name == 'predictions.csv':
+                merged = merged.sort_values('pid', kind='stable')
+            merged.to_csv(run_dir / name, index=False)
+    save_json(run_dir / 'selection.json', {k: v for p in parts for k, v in json.loads((p / 'selection.json').read_text()).items()})
+    if (parts[0] / 'embeddings.npz').exists():
+        arrays = []
+        for p in parts:
+            with np.load(p / 'embeddings.npz') as z:
+                arrays.append({f: z[f] for f in z.files})
+        np.savez_compressed(run_dir / 'embeddings.npz', **{f: np.concatenate([a[f] for a in arrays]) for f in arrays[0]})
+    record = {k: v for k, v in configs[0].items() if k not in ('outers', 'device', 'started')}
+    save_json(run_dir / 'config.json', dict(record, parts={p.name: {k: c[k] for k in ('outers', 'device', 'started')}
+                                                           for p, c in zip(parts, configs)}))
+
+
 def main(method):
     """Command line shared by Methods 2 and 4."""
     parser = base_args(method.__doc__)
@@ -329,6 +387,8 @@ def main(method):
     parser.add_argument('--variant', choices=sorted(VARIANTS), default=None,
                         help='ablation from protocol section 6; outputs go to runs/<model>-<variant>')
     parser.add_argument('--max-epochs', type=int, default=None, help='override the epoch ceiling (code tests only)')
+    parser.add_argument('--outers', nargs='+', default=None,
+                        help='only these outer splits, into runs/<model>/<analysis>/part-<outers> (merge_parts joins them)')
     parser.add_argument('--device', default='cuda' if torch.cuda.is_available() else 'cpu')
     args = parser.parse_args()
     switches, keep_config = VARIANTS[args.variant] if args.variant else ({}, None)
@@ -345,20 +405,28 @@ def main(method):
     left_out = []
     if args.variant in INPUT_VARIANTS:
         cohort, folds, left_out = without_inputs(cohort, folds, args.geometry)
+    all_outers = list(dict.fromkeys(str(o) for o, *_ in split_plan(folds, args.analysis)))
+    if args.outers and not set(args.outers) <= set(all_outers):
+        parser.error(f'--outers must be among {all_outers}')
     method.load(cohort.key.to_numpy(), args.geometry)
     name = method.name if not args.variant else f'{method.name}-{args.variant}'
     if args.variant in INPUT_VARIANTS:
         name += f'-{args.geometry.name}'
     out = args.output_dir / 'runs' / name / args.analysis
+    if args.outers:
+        out = out / f"part-{'-'.join(args.outers)}"
     lock_run(out, {'model': method.name, 'variant': args.variant, 'switches': switches, 'analysis': args.analysis,
                    'geometry': str(args.geometry), 'patients': len(cohort), 'left_out_no_input': left_out,
-                   'trials': args.trials, 'grid': grid,
+                   'trials': args.trials, 'grid': grid, 'outers': args.outers, 'all_outers': all_outers,
                    'defaults': method.defaults, 'max_epochs_override': args.max_epochs, 'device': args.device,
                    'torch': torch.__version__})
+    embeddings = [] if getattr(method, 'embeds', False) else None
     predictions, inner, selection = run_nested(method, cohort, folds, args.analysis, grid, args.device, args.max_epochs,
-                                               switches=switches)
+                                               switches=switches, outers=args.outers, embeddings=embeddings)
     if predictions is not None:
         predictions.to_csv(out / 'predictions.csv', index=False)  # sealed: not summarised before gate 3
     inner.to_csv(out / 'inner_predictions.csv', index=False)
     save_json(out / 'selection.json', selection)
+    if embeddings:
+        save_embeddings(out / 'embeddings.npz', embeddings)
     print(f'wrote {out}')
