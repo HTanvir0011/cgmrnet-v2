@@ -6,10 +6,14 @@ Upload it only after the licence check.
 
 Run: python -m cgmr.build_bundle --bundle C:/BDCL/kaggle_bundle
      [--geometry <output-dir>/geometry/<source>_default --crops <output-dir>/crops/<source>]
+Back on the laptop, put the real IDs into runs made on Kaggle, so every run pairs with the others by pid:
+     python -m cgmr.build_bundle --restore <output-dir>/runs/B5/primary [...]
 """
 import shutil
 import time
 from pathlib import Path
+
+import pandas as pd
 
 from .common import REPO, base_args, code_sha256, protocol_status, save_json
 from .data import CHEMO, load_tables
@@ -48,12 +52,30 @@ def build(tables_root, geometry, crops, bundle):
     return manifest
 
 
+def restore(run_dir, tables_root):
+    """Replaces the bundle's pseudonym k<key> by the real pid in a run's prediction files, in place."""
+    pids = load_tables(Path(tables_root))[0].set_index('key').pid
+    for path in sorted(Path(run_dir).glob('*predictions.csv')):
+        frame = pd.read_csv(path)
+        real = frame.key.map(pids)
+        if not (frame.pid == 'k' + frame.key.astype(str)).all() or real.isna().any():
+            raise ValueError(f'{path}: pid is not the bundle pseudonym k<key> of a cohort patient')
+        frame.assign(pid=real).to_csv(path, index=False)
+
+
 def main():
     parser = base_args(__doc__)
     parser.add_argument('--geometry', type=Path, default=None, help='geometry folder holding surface_profiles/')
     parser.add_argument('--crops', type=Path, default=None, help='folder of <key>.npz crops from cgmr.build_crops')
-    parser.add_argument('--bundle', type=Path, required=True, help='new, empty folder to fill')
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument('--bundle', type=Path, help='new, empty folder to fill')
+    target.add_argument('--restore', type=Path, nargs='+', help='run folders made on Kaggle from the bundle')
     args = parser.parse_args()
+    if args.restore:
+        for run_dir in args.restore:
+            restore(run_dir, args.output_dir)
+            print(f'real patient IDs restored in {run_dir}')
+        return
     manifest = build(args.output_dir, args.geometry, args.crops, args.bundle)
     print(f"bundle of {manifest['patients']} patients: {manifest['files']}; wrote {args.bundle}")
 

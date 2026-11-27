@@ -107,6 +107,15 @@ def test_bundle_holds_keys_not_patient_ids(tmp_path, cohort_and_folds):
         build_bundle.build(tmp_path / 'root', tmp_path / 'geo', crops, bundle)
     tables_only = build_bundle.build(tmp_path / 'root', None, None, tmp_path / 'tables_only')
     assert tables_only['files'] == {} and (tmp_path / 'tables_only' / 'tables' / 'folds.csv').exists()
+    import pandas as pd
+    run = tmp_path / 'run'  # a run made on Kaggle carries the bundle's pseudonyms
+    run.mkdir()
+    pd.read_csv(bundle / 'tables' / 'cohort.csv')[['pid', 'key']].assign(p=0.5).to_csv(run / 'predictions.csv', index=False)
+    build_bundle.restore(run, tmp_path / 'root')
+    back = pd.read_csv(run / 'predictions.csv').merge(cohort[['pid', 'key']], on='key', suffixes=('', '_real'))
+    assert len(back) == len(cohort) and (back.pid == back.pid_real).all()
+    with pytest.raises(ValueError):  # applying it twice is refused
+        build_bundle.restore(run, tmp_path / 'root')
 
 
 def test_input_ablations_leave_out_patients_whose_automatic_mask_failed(tmp_path):
