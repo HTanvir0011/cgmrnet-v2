@@ -13,14 +13,14 @@ Last updated: 2026-11-27. Start here. Authority runs `protocol/PROTOCOL.md` (the
 | Done | Cohort and folds; MAMA-MIA clinical import (study cohort 1,427; chemotherapy classes); B1 refit; geometry pipeline and its I-SPY1 pilot; final direction, protocol draft, decision log, plan doc; **Kaggle feature build** (radiomics, expert geometry, crops, robustness settings, 2 mm closed versions, out-of-fold automatic masks and their geometry; NACT-Pilot included); **QA** (spacing rule passes; topology contingency applies, so B7 and Method 4 use the closed geometry); **B7's stable list** (10 of 20 shape features); segmentation-quality table; **second-repair patch merged** (closed expert geometry: 22 meshes rebuilt, 1 excluded from shape analyses, key 427; B7's list unchanged); **protocol frozen** (v1.0 then amendment v1.1, both 2026-11-27, before any model result) |
 | Code written and tested (70 tests) | Method 1 frame, Method 2, Method 4; baselines B2, B3, B5, B6, B7; the B7 stability filter; radiomics; crops; gates; ablation switches; Kaggle bundle and notebook; MAMA-MIA image loader (`mamamia.load_case`, `sources`) and the Kaggle CPU feature kernel (`kaggle/features_run.py`); the second mesh repair and the patch merge (`cgmr.merge_geometry`); E1 (`cgmr.ensemble`), B9's runner (`cgmr.baselines --model B9`) and the ablation summary (`cgmr.ablations`) |
 | Running | Nothing. Done on the laptop: Method 2 (`runs/M2/primary`) and its ten ablations (`runs/M2-<variant>/primary`, logs `runs/logs/M2-<variant>.log`, summary `ablations/M2_primary_inner.csv`). Done on Kaggle (taksimulhasandip, from 2026-11-27): B9 (`cgmrnet-v2-b9-mri-core`), from the crops rebuilt there (`cgmrnet-v2-features-crops`: 1,491 patients, 0 errors, same 2,286.5 MB as the first build) |
-| Waiting | Licence check before any upload with labels; every model run. The supervisor approved the plan on 2026-11-27 and asked for more strategies: amendment v1.1 adds B9 (frozen MRI-CORE features) and E1 (stacked ensemble) |
+| Waiting | The owner's go-ahead to upload the tables-only bundle (licence check done 2026-11-27: a private, non-commercial Kaggle dataset fits every licence; `DECISIONS.md`); then B5, B6 and Method 4. The supervisor approved the plan on 2026-11-27 and asked for more strategies: amendment v1.1 adds B9 (frozen MRI-CORE features) and E1 (stacked ensemble) |
 
 **Gate 1 (2026-11-27, inner CV only): go.** B7 +0.059 and B3 +0.033 over B1 in 5 of 5 splits; B2 (size alone) +0.061, so the signal so far is mostly size. Outer folds stay sealed until gate 3. **Gate 2: go at the threshold** (Method 2 >= +0.02 over B1 in 3 of 5 splits, mean +0.026), but Method 2 is below B2 in every split: it sees no absolute size by design, so E1 (which includes B7's size features) is the test of anything beyond size. B9 (MRI-CORE, 1,491 embedded, weights SHA-256 0ca90aeb...) adds only +0.012 (4 of 5 splits). Interim E1 on B3, B7, B9 and Method 2: inner C_strat 0.663 vs B2's 0.655, above B2 in 4 of 5 splits. **Method 2's ablations (descriptive):** habitats alone (H2) and no FiLM (A2) beat the full model in 5 of 5 splits (+0.012, +0.007), the image score alone falls below B1 (A4), automatic masks match expert ones (H6, -0.001), and every variant stays below B2; Method 2 stays as frozen.
 
 **Next steps:**
 
 1. Method 4 next: its Kaggle GPU runs need the surface profiles as a private dataset, so they wait on the licence check like B5 and B6.
-2. After the owner's licence check: upload the tables-only bundle as a private Kaggle dataset for the GPU runs (B5, B6, Methods 2 and 4); the crops are the output of `taksimulhasandip/cgmrnet-v2-features-crops`.
+2. After the owner's go-ahead (licence check done 2026-11-27): upload the tables-only bundle as a private Kaggle dataset for the GPU runs (B5, B6, Methods 2 and 4); the crops are the output of `taksimulhasandip/cgmrnet-v2-features-crops`.
 3. Week 4 (done for B2, B3, B7; gate 1 go): add B9, then B5 and B6 after the licence check.
 4. Before the Method 4 GPU runs: save patient embeddings (needed by the trial-leakage test), add notebook launchers for Method 4's A1, A2, A4, A5, S6 and S7, and build full-cohort closed geometry under remesh07, remesh15 and smooth30 for S6 (Kaggle CPU).
 
@@ -222,7 +222,7 @@ Every run writes `config.json` (code and protocol hashes), `inner_predictions.cs
 ## 13. Open questions
 
 - What exactly did the professor's rejection say, and do they accept the informative-null outcome as a paper?
-- Do the BreastDCEDL, MAMA-MIA and TCIA licences allow labels and derived tensors in a private Kaggle dataset? (The project owner checks.)
+- Do the BreastDCEDL, MAMA-MIA and TCIA licences allow labels and derived tensors in a private Kaggle dataset? **Checked 2026-11-27: yes, if it stays private and non-commercial, names CC BY-NC 4.0 and the six sources, and nothing is done to re-identify patients (`DECISIONS.md`, licence check). The owner decides on the upload.**
 - Answered 2026-11-26: 277 of our 296 Duke patients are MAMA-MIA cases; MAMA-MIA lists agents for all 980 I-SPY2 patients; MinCrop alignment no longer matters (MAMA-MIA's own images are used).
 
 ---

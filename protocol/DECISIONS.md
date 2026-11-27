@@ -207,3 +207,19 @@ Kaggle CPU runs on masudhasansakib, all 1,427 study patients and the 64 NACT-Pil
 | H5-k2 | k = 2 | 0.618 | +0.025 (3) | -0.002 (-0.001, 0.000, -0.006, 0.000, -0.002) |
 | H5-k4 | k = 4 | 0.618 | +0.024 (4) | -0.002 (0.000, -0.008, +0.005, -0.008, 0.000) |
 | H6 | Automatic masks (1,425 patients) | 0.620 | +0.025 (3) | -0.001 (-0.003, -0.009, +0.009, -0.004, +0.003) |
+
+## Licence check (2026-11-27, before any upload with labels)
+
+The bundle's labels (pCR, HR, HER2, age, race) come from BreastDCEDL's metadata and agree with MAMA-MIA's clinical table; the chemotherapy classes come from MAMA-MIA. Every term below was read on the primary page on 2026-11-27.
+
+| Source | Terms | Reason or note |
+|---|---|---|
+| MAMA-MIA (images, masks, clinical table) | **CC BY-NC 4.0**: README badge, LICENSE file (the unmodified legal code) and the paper's Data Records, which set it at the level of the most restrictive source, Duke. No access requirement on the Synapse project (syn60868042, checked through the API) | Copying and adapting are allowed for non-commercial purposes; sharing needs attribution, the licence and a link. |
+| BreastDCEDL (metadata) | **CC BY-NC 4.0** for the combined set (Zenodo 17274053, set by Duke's licence). The I-SPY2-only record (Zenodo 17578255) and the GitHub LICENSE say CC BY 4.0 | We take the stricter licence; our labels include Duke patients anyway. |
+| I-SPY1, Breast-MRI-NACT-Pilot (TCIA) | **CC BY 3.0**, images and clinical data, open access | Any use, with attribution. |
+| I-SPY2 (TCIA) | **CC BY 4.0**, images and clinical data, open access | Any use, with attribution. |
+| Duke-Breast-Cancer-MRI (TCIA) | **CC BY-NC 4.0**, images and clinical data, open access | The only non-commercial source; it sets the terms of MAMA-MIA and BreastDCEDL. |
+| TCIA data usage policy | No attempt to identify or contact participants; acknowledge and cite each collection in every presentation and publication; public mirrors and third-party access tools need TCIA's agreement | Applies to all four collections. |
+| Kaggle (Terms of 22 Jun 2025, dataset docs, acceptable use policy) | Use must be personal and non-commercial. A private dataset is visible only to its owner, invited collaborators and Kaggle (under its privacy policy); for content only the owner can see, Kaggle's licence is to operate the service and make it accessible to the owner. Uploads must not violate others' IP or privacy rights. The HIPAA clause concerns covered entities handling protected health information, not public de-identified research data | A private dataset uses Kaggle as a host, not a distributor. |
+| Reading (not legal advice) | **A private, non-commercial Kaggle dataset of the tables-only bundle fits every licence**, on four conditions: it stays private, with no collaborators outside the project; it is used only for this non-commercial research; its description names CC BY-NC 4.0 and the six sources with their DOIs; nothing is done to re-identify a patient. Anything published later (features, predictions) must stay CC BY-NC 4.0 and cite all six sources | CC BY-NC allows copying and adapting for non-commercial purposes, and a private dataset is not sharing with the public. The same terms already cover what is on Kaggle: the public MAMA-MIA copy we attach holds the clinical table with these pCR, HR and HER2 values, and the private kernels' outputs hold derived features. The open point is the wording of Kaggle's general licence (perpetual, irrevocable), which for private content is limited to running the service. |
+| Upload | **Pending the owner's decision** | The owner asked for the check and keeps the final call on uploading labels. |
