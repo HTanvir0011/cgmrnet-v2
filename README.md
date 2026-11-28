@@ -25,6 +25,7 @@ Does pretreatment breast DCE-MRI predict pCR beyond receptor subtype and regimen
 | `cgmr/fusion.py` | Method 1 frame: residual fusion over frozen B1, FiLM, gated attention, ranking loss, stratum batches, nested CV |
 | `cgmr/method2.py` | Method 2: fold-wise k-means habitats + 3D shells as MIL instances |
 | `cgmr/method4.py` | Method 4: DGCNN on surface kinetic profiles, joint rotation/reflection augmentation, 8-view inference |
+| `cgmr/both.py` | Both: Method 2's and Method 4's encoders trained together, their patient embeddings concatenated |
 | `tests/` | metric, fold, synthetic-shape and training-frame tests (B1 pairing, ranking loss, batches, rotations) |
 
 ## Run order (laptop)
@@ -91,7 +92,7 @@ kaggle kernels push -p <that folder> --accelerator NvidiaTeslaT4
 
 Ablations (protocol section 6) add `--variant <ID>` to a Method 2 or Method 4 command, for example `--variant A1`; each writes to `runs/<model>-<ID>`.
 
-Method 4 runs the same way (`python -m cgmr.method4 --geometry …`) on Kaggle's GPUs. Both write `inner_predictions.csv` (every config and inner run, with B1's paired prediction), `selection.json` and `predictions.csv` (outer-fold test predictions).
+Method 4 runs the same way (`python -m cgmr.method4 --geometry …`) on Kaggle's GPUs, and so does Both (`python -m cgmr.both --geometry <closed geometry> --habitat-geometry <Method 2's geometry>`). Each writes `inner_predictions.csv` (every config and inner run, with B1's paired prediction), `selection.json` and `predictions.csv` (outer-fold test predictions).
 
 Defaults: `--data-root C:/BDCL/data` (metadata, v1 audit, `mama_mia/`, `extracted/`), `--output-dir C:/BDCL/outputs`, `--mask-source mamamia-expert`. On Kaggle the defaults switch to `/kaggle/input/cgmrnet-v2-tensors` and `/kaggle/working`.
 

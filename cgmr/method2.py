@@ -26,10 +26,14 @@ class InstanceMIL(nn.Module):
         self.drop = nn.Dropout(dropout)
         self.out = nn.Linear(64, 1)
 
-    def forward(self, x, code):
+    def embed(self, x, code):
+        """The pooled patient embedding (64 values), which Both concatenates with Method 4's."""
         h = torch.relu(self.f1(self.l1(x), code))
         h = torch.relu(self.f2(self.l2(self.drop(h)), code))
-        return self.out(self.drop(self.pool(h)[0])).squeeze(-1)
+        return self.pool(h)[0]
+
+    def forward(self, x, code):
+        return self.out(self.drop(self.embed(x, code))).squeeze(-1)
 
 
 def habitats(voxels, train, k, seed):

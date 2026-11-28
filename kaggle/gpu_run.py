@@ -1,7 +1,7 @@
 """Kaggle GPU kernel for the label-trained models: the jobs kaggle/build_gpu_kernel.py embeds, spread over the GPUs
 (job i on GPU i mod n), each GPU running its jobs one after another (a crashed job does not stop the next). B5 and B6 read the crops kernel's output
 (crops.zip); Method 4 reads the closed surface profiles inside the bundle, and its main run's outer splits run in two
-parts (--outers), merged at the end.
+parts (--outers), merged at the end. Both reads those profiles and Method 2's habitat inputs from geometry_inputs/.
 
 Inputs: the private bundle from cgmr.build_bundle (dataset <user>/cgmrnet-v2-tensors, uploaded as bundle.zip after the
 licence check) and, for B5 and B6, the crops kernel's output. The bundle's own cgmr/ code runs, so every run logs the

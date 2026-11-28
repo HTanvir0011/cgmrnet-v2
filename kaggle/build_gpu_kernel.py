@@ -5,6 +5,8 @@ private, 2 x T4, with the private bundle dataset attached (uploaded after the li
                the closed surface profiles inside the bundle; Internet off.
   --jobs m4abl: Method 4's ablations A1-A5 and S1-S4 from the same profiles, four or five per T4 in turn; Internet off.
   --jobs m4s67: S6 (three mesh settings) and S7 (automatic masks) from bundle version 3's geometry_inputs/; Internet off.
+  --jobs both: Both's outer splits 0-2 and 3-4 side by side, from the closed profiles and Method 2's habitat inputs
+               (geometry_inputs/mamamia-expert_default/habitat_inputs, bundle version 4); Internet off.
 
 Run: python kaggle/build_gpu_kernel.py --username <user> --jobs m4 --out <empty folder>, then kaggle kernels push -p <folder>
 """
@@ -31,6 +33,10 @@ KERNELS = {  # --jobs: kernel slug, jobs ([module, log, input, extra arguments])
     'm4s67': ('cgmrnet-v2-gpu-m4-s6-s7', [['cgmr.method4', f'm4_{v}_{g}.log', f'geometry_inputs/{g}', ['--variant', v, '--configs', 'lam0']]
                                          for v, g in [('S6', 'mamamia-expert_remesh07_close2'), ('S6', 'mamamia-expert_remesh15_close2'),
                                                       ('S6', 'mamamia-expert_smooth30_close2'), ('S7', 'mamamia-auto_default_close2')]], []),
+    # Both (protocol 5.5): each half reads its own main run's inputs; the path is relative to the bundle (the jobs' cwd)
+    'both': ('cgmrnet-v2-gpu-both', [['cgmr.both', f"both_outers{''.join(o)}.log", 'geometry',
+                                      ['--habitat-geometry', 'geometry_inputs/mamamia-expert_default', '--outers', *o]]
+                                     for o in (['0', '1', '2'], ['3', '4'])], []),
 }
 
 

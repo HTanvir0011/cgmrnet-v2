@@ -376,9 +376,11 @@ def merge_parts(run_dir):
 
 
 def main(method):
-    """Command line shared by Methods 2 and 4."""
+    """Command line shared by Methods 2 and 4 and Both."""
     parser = base_args(method.__doc__)
     parser.add_argument('--geometry', type=Path, required=True, help='folder holding the per-patient input npz files')
+    parser.add_argument('--habitat-geometry', type=Path, default=None,
+                        help="Both only: Method 2's geometry folder (habitat_inputs/); --geometry then gives Method 4's")
     parser.add_argument('--tables-root', type=Path, default=None, help='folder holding tables/ (default: --output-dir)')
     parser.add_argument('--analysis', default='primary', choices=['primary', 'loto', 'external'])
     parser.add_argument('--trials', nargs='+', default=None, help='restrict to these trials (code tests only)')
@@ -394,6 +396,9 @@ def main(method):
     switches, keep_config = VARIANTS[args.variant] if args.variant else ({}, None)
     if args.variant and args.variant[0] not in getattr(method, 'ablations', ''):
         parser.error(f'{args.variant} is not an ablation of {method.name}')
+    habitats = getattr(method, 'habitats', False)  # Both: Method 2's half reads its own geometry
+    if habitats != (args.habitat_geometry is not None):
+        parser.error('--habitat-geometry is needed by Both and only by Both')
     grid = {n: c for n, c in method.grid.items()
             if (not args.configs or n in args.configs) and (keep_config is None or keep_config(c))}
     if not grid:
@@ -408,7 +413,7 @@ def main(method):
     all_outers = list(dict.fromkeys(str(o) for o, *_ in split_plan(folds, args.analysis)))
     if args.outers and not set(args.outers) <= set(all_outers):
         parser.error(f'--outers must be among {all_outers}')
-    method.load(cohort.key.to_numpy(), args.geometry)
+    method.load(cohort.key.to_numpy(), args.geometry, *([args.habitat_geometry] if habitats else []))
     name = method.name if not args.variant else f'{method.name}-{args.variant}'
     if args.variant in INPUT_VARIANTS:
         name += f'-{args.geometry.name}'
@@ -416,7 +421,9 @@ def main(method):
     if args.outers:
         out = out / f"part-{'-'.join(args.outers)}"
     lock_run(out, {'model': method.name, 'variant': args.variant, 'switches': switches, 'analysis': args.analysis,
-                   'geometry': str(args.geometry), 'patients': len(cohort), 'left_out_no_input': left_out,
+                   'geometry': str(args.geometry),
+                   **({'habitat_geometry': str(args.habitat_geometry)} if habitats else {}),
+                   'patients': len(cohort), 'left_out_no_input': left_out,
                    'trials': args.trials, 'grid': grid, 'outers': args.outers, 'all_outers': all_outers,
                    'defaults': method.defaults, 'max_epochs_override': args.max_epochs, 'device': args.device,
                    'torch': torch.__version__})
