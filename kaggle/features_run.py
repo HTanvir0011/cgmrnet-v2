@@ -3,7 +3,8 @@
 BUILD.json and the case table (keys, trials, MAMA-MIA case IDs; no labels, no clinical values).
 
 Steps: geometry (default setting), crops (B5/B6 inputs), robustness (6 settings x the 200-patient sample), radiomics,
-closed / robustness_closed: the same geometry after the 2 mm closing of the topology contingency (protocol 7.2), and
+closed / robustness_closed: the same geometry after the 2 mm closing of the topology contingency (protocol 7.2),
+s6_remesh07 / s6_remesh15 / s6_smooth30: the closed geometry under S6's mesh settings for every patient (protocol 6), and
 auto / auto_closed: geometry from the out-of-fold automatic masks (automatic_masks.zip of kaggle/nnunet_run.py), and
 quality: automatic vs expert masks (Dice, HD95, ASSD; protocol 7.6).
 Each step's folders are zipped into /kaggle/working/<step>.zip, so a download is a few files; summaries and QA tables
@@ -39,6 +40,10 @@ STEPS = {
     'closed': ([['cgmr.build_geometry', '--close-mm', '2']], [f'geometry/{SOURCE}_default_close2']),
     'robustness_closed': ([['cgmr.build_geometry', '--setting', s, '--robustness', '--close-mm', '2'] for s in ROBUSTNESS],
                           [f'geometry/{SOURCE}_{s}_close2' for s in ROBUSTNESS]),
+    # S6 (protocol 6): Method 4's closed inputs under three mesh settings, every patient; one step each, so each
+    # can run in its own kernel. Same folder names as the robustness sample's: keep the two downloads apart
+    **{f's6_{s}': ([['cgmr.build_geometry', '--setting', s, '--close-mm', '2']], [f'geometry/{SOURCE}_{s}_close2'])
+       for s in ('remesh07', 'remesh15', 'smooth30')},
     # automatic masks (attach the cgmrnet-v2-automatic-masks kernel): the mask-source factor, H6 and S7
     'auto': ([['cgmr.build_geometry', '--mask-source', 'mamamia-auto']], ['geometry/mamamia-auto_default']),
     'auto_closed': ([['cgmr.build_geometry', '--mask-source', 'mamamia-auto', '--close-mm', '2']],
