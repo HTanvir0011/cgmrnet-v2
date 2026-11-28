@@ -2,6 +2,7 @@
 (job i on GPU i mod n), each GPU running its jobs one after another (a crashed job does not stop the next). B5 and B6 read the crops kernel's output
 (crops.zip); Method 4 reads the closed surface profiles inside the bundle, and its main run's outer splits run in two
 parts (--outers), merged at the end. Both reads those profiles and Method 2's habitat inputs from geometry_inputs/.
+An input geometry missing from the bundle (S6's mesh settings) comes from an attached feature kernel's output.
 
 Inputs: the private bundle from cgmr.build_bundle (dataset <user>/cgmrnet-v2-tensors, uploaded as bundle.zip after the
 licence check) and, for B5 and B6, the crops kernel's output. The bundle's own cgmr/ code runs, so every run logs the
@@ -35,6 +36,22 @@ def unpacked(root, archive, marker, tmp):
     return hits[0].parent
 
 
+def attached_geometry(name, tmp, root='/kaggle/input'):
+    """A geometry folder from an attached feature kernel's output (its step zip holds geometry/<name>/), with only what
+    Method 4 reads: surface_profiles/ and mesh_qa.csv."""
+    hits = sorted(Path(root).glob(f'**/geometry/{name}/mesh_qa.csv'))
+    if hits:  # Kaggle unpacked the zip
+        return hits[0].parent
+    for archive in sorted(Path(root).glob('**/*.zip')):
+        with zipfile.ZipFile(archive) as z:
+            members = [m for m in z.namelist()
+                       if m.startswith(f'geometry/{name}/surface_profiles/') or m == f'geometry/{name}/mesh_qa.csv']
+            if members:
+                z.extractall(tmp, members)
+                return Path(tmp) / 'geometry' / name
+    raise FileNotFoundError(f'{name}: not in the bundle and in no attached kernel output')
+
+
 def main():
     import torch
     work, tmp, started = Path('/kaggle/working'), Path('/kaggle/tmp'), time.time()
@@ -44,7 +61,8 @@ def main():
     if any(job[2] == 'crops' for job in JOBS):
         inputs['crops'] = unpacked('/kaggle/input', 'crops.zip', 'crops/*/*.npz', tmp / 'features')
     for source in {job[2] for job in JOBS} - {'crops'}:  # 'geometry', or geometry_inputs/<folder> for S6 and S7
-        inputs[source] = bundle / source
+        inputs[source] = (bundle / source if (bundle / source).exists()
+                          else attached_geometry(Path(source).name, tmp / 'attached'))
     found = {name: len(list((path if name == 'crops' else path / 'surface_profiles').glob('*.npz')))
              for name, path in inputs.items()}
     if not manifest['frozen'] or min(found.values()) < manifest['patients']:

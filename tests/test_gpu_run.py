@@ -19,3 +19,19 @@ def test_inputs_are_found_whether_kaggle_unpacked_them_or_not(tmp_path):
     crops.mkdir(parents=True)
     (crops / '7.npz').write_bytes(b'')
     assert gpu_run.unpacked(root, 'crops.zip', 'crops/*/*.npz', tmp_path / 'tmp2') == crops
+
+
+def test_geometry_missing_from_the_bundle_comes_from_an_attached_kernel_output(tmp_path):
+    root, name = tmp_path / 'input', 'mamamia-expert_remesh07_close2'
+    (root / 'cgmrnet-v2-features-s6-remesh07').mkdir(parents=True)
+    with zipfile.ZipFile(root / 'cgmrnet-v2-features-s6-remesh07' / 's6_remesh07.zip', 'w') as z:
+        for member in ('surface_profiles/7.npz', 'mesh_qa.csv', 'meshes/k7.ply', 'habitat_inputs/7.npz'):
+            z.writestr(f'geometry/{name}/{member}', 'x')
+    folder = gpu_run.attached_geometry(name, tmp_path / 'tmp', root)
+    assert sorted(p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file()) == \
+        ['mesh_qa.csv', 'surface_profiles/7.npz']  # only what Method 4 reads
+    try:
+        gpu_run.attached_geometry('mamamia-expert_smooth30_close2', tmp_path / 'tmp', root)
+        raise AssertionError('a geometry in no input was found')
+    except FileNotFoundError:
+        pass
