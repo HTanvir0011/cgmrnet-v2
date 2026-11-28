@@ -1,6 +1,7 @@
-"""Kaggle GPU kernel for the label-trained models: the jobs kaggle/build_gpu_kernel.py embeds, one per GPU side by side,
-or one after the other on a single GPU. B5 and B6 read the crops kernel's output (crops.zip); Method 4 reads the closed
-surface profiles inside the bundle and runs its outer splits in two parts (--outers), merged at the end.
+"""Kaggle GPU kernel for the label-trained models: the jobs kaggle/build_gpu_kernel.py embeds, spread over the GPUs
+(job i on GPU i mod n), each GPU running its jobs one after another. B5 and B6 read the crops kernel's output
+(crops.zip); Method 4 reads the closed surface profiles inside the bundle, and its main run's outer splits run in two
+parts (--outers), merged at the end.
 
 Inputs: the private bundle from cgmr.build_bundle (dataset <user>/cgmrnet-v2-tensors, uploaded as bundle.zip after the
 licence check) and, for B5 and B6, the crops kernel's output. The bundle's own cgmr/ code runs, so every run logs the
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 JOBS = None  # the builder puts the jobs here: [[module, log, input ('crops' or 'geometry'), [extra arguments]], ...]
@@ -57,11 +59,15 @@ def main():
                                  str(bundle), '--device', device, *extra], cwd=bundle, stdout=open(work / log, 'w'),
                                 stderr=subprocess.STDOUT)
 
-    if gpus >= len(JOBS) > 1:
-        codes = [p.wait() for p in [launch(job, f'cuda:{i}') for i, job in enumerate(JOBS)]]
-    else:
-        codes = [launch(job, 'cuda:0').wait() for job in JOBS]
-    record.update(exit=dict(zip([job[1] for job in JOBS], codes)), minutes=round((time.time() - started) / 60, 1))
+    n = max(gpus, 1)
+
+    def lane(i):  # GPU i runs jobs i, i + n, i + 2n, ... one after another
+        return [(job[1], launch(job, f'cuda:{i}').wait()) for job in JOBS[i::n]]
+
+    with ThreadPoolExecutor(n) as pool:
+        exits = dict(pair for done in pool.map(lane, range(n)) for pair in done)
+    codes = [exits[job[1]] for job in JOBS]
+    record.update(exit={job[1]: exits[job[1]] for job in JOBS}, minutes=round((time.time() - started) / 60, 1))
     if not any(codes):  # join the --outers parts of each run
         for run_dir in sorted({p.parent for p in (work / 'runs').glob('*/*/part-*')}):
             with open(work / 'merge.log', 'a') as log:

@@ -3,6 +3,7 @@ private, 2 x T4, with the private bundle dataset attached (uploaded after the li
   --jobs b5b6: B5 and B6 side by side, with the crops kernel's output attached and Internet on for B5's ViT weights.
   --jobs m4:   Method 4's outer splits 0-2 and 3-4 side by side (one process could pass the 12 h session limit), from
                the closed surface profiles inside the bundle; Internet off.
+  --jobs m4abl: Method 4's ablations A1, A2, A4, A5 and S1-S4 from the same profiles, four per T4 in turn; Internet off.
 
 Run: python kaggle/build_gpu_kernel.py --username <user> --jobs m4 --out <empty folder>, then kaggle kernels push -p <folder>
 """
@@ -21,6 +22,9 @@ KERNELS = {  # --jobs: kernel slug, jobs ([module, log, input, extra arguments])
              ['cgmrnet-v2-features-crops']),
     'm4': ('cgmrnet-v2-gpu-m4', [['cgmr.method4', 'm4_outers012.log', 'geometry', ['--outers', '0', '1', '2']],
                                  ['cgmr.method4', 'm4_outers34.log', 'geometry', ['--outers', '3', '4']]], []),
+    # protocol 6: Method 4's ablations reuse the main run's most often chosen λ (λ = 0, chosen in 3 of 5 splits)
+    'm4abl': ('cgmrnet-v2-gpu-m4-ablations', [['cgmr.method4', f'm4_{v}.log', 'geometry', ['--variant', v, '--configs', 'lam0']]
+                                              for v in ('A1', 'A2', 'A4', 'A5', 'S1', 'S2', 'S3', 'S4')], []),
 }
 
 
