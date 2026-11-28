@@ -39,7 +39,8 @@ def unpacked(root, archive, marker, tmp):
 def attached_geometry(name, tmp, root='/kaggle/input'):
     """A geometry folder from an attached feature kernel's output (its step zip holds geometry/<name>/), with only what
     Method 4 reads: surface_profiles/ and mesh_qa.csv."""
-    hits = sorted(Path(root).glob(f'**/geometry/{name}/mesh_qa.csv'))
+    # found by surface_profiles/, not mesh_qa.csv: the output keeps a copy of mesh_qa.csv in tables/geometry/<name>/
+    hits = sorted(Path(root).glob(f'**/geometry/{name}/surface_profiles'))
     if hits:  # Kaggle unpacked the zip
         return hits[0].parent
     for archive in sorted(Path(root).glob('**/*.zip')):
