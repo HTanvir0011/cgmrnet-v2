@@ -43,9 +43,9 @@ def main():
     inputs = {}
     if any(job[2] == 'crops' for job in JOBS):
         inputs['crops'] = unpacked('/kaggle/input', 'crops.zip', 'crops/*/*.npz', tmp / 'features')
-    if any(job[2] == 'geometry' for job in JOBS):
-        inputs['geometry'] = bundle / 'geometry'
-    found = {name: len(list((path / 'surface_profiles' if name == 'geometry' else path).glob('*.npz')))
+    for source in {job[2] for job in JOBS} - {'crops'}:  # 'geometry', or geometry_inputs/<folder> for S6 and S7
+        inputs[source] = bundle / source
+    found = {name: len(list((path if name == 'crops' else path / 'surface_profiles').glob('*.npz')))
              for name, path in inputs.items()}
     if not manifest['frozen'] or min(found.values()) < manifest['patients']:
         raise RuntimeError(f'the bundle is not frozen or inputs are missing: {found}, {manifest}')
