@@ -4,10 +4,10 @@ private, 2 x T4, with the private bundle dataset attached (uploaded after the li
   --jobs m4:   Method 4's outer splits 0-2 and 3-4 side by side (one process could pass the 12 h session limit), from
                the closed surface profiles inside the bundle; Internet off.
   --jobs m4abl: Method 4's ablations A1-A5 and S1-S4 from the same profiles, four or five per T4 in turn; Internet off.
-  --jobs m4s67: S6 (three mesh settings, from the three S6 feature kernels' outputs, attached) and S7 (automatic masks,
-               from the bundle's geometry_inputs/); Internet off.
-  --jobs both: Both's outer splits 0-2 and 3-4 side by side, from the closed profiles and Method 2's habitat inputs
-               (the bundle's geometry_inputs/mamamia-expert_default/habitat_inputs); Internet off.
+  --jobs m4s6: S6's three mesh settings, from the three S6 feature kernels' outputs (attached), so it needs no new
+               bundle; Internet off.
+  --jobs both: S7 (automatic masks), then Both's outer splits 3-4 on one T4 and Both's outer splits 0-2 on the other,
+               from the bundle's geometry_inputs/ (S7's profiles, Method 2's habitat inputs) and closed profiles; Internet off.
 
 Run: python kaggle/build_gpu_kernel.py --username <user> --jobs m4 --out <empty folder>, then kaggle kernels push -p <folder>
 """
@@ -30,16 +30,20 @@ KERNELS = {  # --jobs: kernel slug, jobs ([module, log, input, extra arguments])
     # λ = 0 too, but the main run kept outer-fold predictions only at each split's chosen λ, so A3 runs as well
     'm4abl': ('cgmrnet-v2-gpu-m4-ablations', [['cgmr.method4', f'm4_{v}.log', 'geometry', ['--variant', v, '--configs', 'lam0']]
                                               for v in ('A1', 'A2', 'A3', 'A4', 'A5', 'S1', 'S2', 'S3', 'S4')], []),
-    # S6 and S7, also at λ = 0. S7's geometry is in the bundle (kaggle/extend_bundle.py); S6's stays on Kaggle, in the
-    # S6 feature kernels' outputs, which gpu_run reads when the bundle lacks a folder
-    'm4s67': ('cgmrnet-v2-gpu-m4-s6-s7', [['cgmr.method4', f'm4_{v}_{g}.log', f'geometry_inputs/{g}', ['--variant', v, '--configs', 'lam0']]
-                                         for v, g in [('S6', 'mamamia-expert_remesh07_close2'), ('S6', 'mamamia-expert_remesh15_close2'),
-                                                      ('S6', 'mamamia-expert_smooth30_close2'), ('S7', 'mamamia-auto_default_close2')]],
-              [f'cgmrnet-v2-features-s6-{s}' for s in ('remesh07', 'remesh15', 'smooth30')]),
-    # Both (protocol 5.5): each half reads its own main run's inputs; the path is relative to the bundle (the jobs' cwd)
-    'both': ('cgmrnet-v2-gpu-both', [['cgmr.both', f"both_outers{''.join(o)}.log", 'geometry',
-                                      ['--habitat-geometry', 'geometry_inputs/mamamia-expert_default', '--outers', *o]]
-                                     for o in (['0', '1', '2'], ['3', '4'])], []),
+    # S6, also at λ = 0: its geometry stays on Kaggle, in the S6 feature kernels' outputs, which gpu_run reads when the
+    # bundle lacks a folder
+    'm4s6': ('cgmrnet-v2-gpu-m4-s6', [['cgmr.method4', f'm4_S6_{g}.log', f'geometry_inputs/{g}', ['--variant', 'S6', '--configs', 'lam0']]
+                                      for g in ('mamamia-expert_remesh07_close2', 'mamamia-expert_remesh15_close2',
+                                                'mamamia-expert_smooth30_close2')],
+             [f'cgmrnet-v2-features-s6-{s}' for s in ('remesh07', 'remesh15', 'smooth30')]),
+    # S7 at λ = 0 (automatic-mask profiles in the bundle), and Both (protocol 5.5), whose halves read their own main runs'
+    # inputs (the path is relative to the bundle, the jobs' cwd). Job order puts S7 and Both's shorter part on one T4
+    'both': ('cgmrnet-v2-gpu-both-s7',
+             [['cgmr.method4', 'm4_S7_mamamia-auto_default_close2.log', 'geometry_inputs/mamamia-auto_default_close2',
+               ['--variant', 'S7', '--configs', 'lam0']]]
+             + [['cgmr.both', f"both_outers{''.join(o)}.log", 'geometry',
+                 ['--habitat-geometry', 'geometry_inputs/mamamia-expert_default', '--outers', *o]]
+                for o in (['0', '1', '2'], ['3', '4'])], []),
 }
 
 
