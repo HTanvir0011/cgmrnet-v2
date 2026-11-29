@@ -72,6 +72,13 @@ def test_kinetic_features_are_the_tumour_and_shell_statistics(tmp_path):
         assert np.allclose(x[i, :15], region_descriptor(kinetics[k].astype(np.float32), 1.0)[1:])
         assert np.allclose(x[i, 15:], shells[k][:, 1:].ravel())
     assert np.isclose(x[1, 0], kinetics[1][:, 0].astype(np.float32).mean())  # the tumour's mean wash-in first
+    centre, scale = rng.normal(size=(2, 3)), rng.uniform(0.5, 2.0, size=(2, 3))  # REF: per patient and map
+    normalised = tl.kinetic_features(tmp_path, [0, 1], (centre, scale))
+    for i in range(2):
+        stats = x[i].reshape(4, 3, 5)  # tumour and three shells x maps x (mean, SD, p10, p50, p90)
+        expected = (stats - centre[i][:, None]) / scale[i][:, None]
+        expected[:, :, 1] = stats[:, :, 1] / scale[i]
+        assert np.allclose(normalised[i].reshape(4, 3, 5), expected, atol=1e-4)
 
 
 def test_main_flags_the_inputs_that_carry_the_trial(tmp_path, monkeypatch):

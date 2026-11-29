@@ -21,6 +21,7 @@ import torch.nn.functional as F
 from .b1_clinical import ClinicalModel, choose_C
 from .common import base_args, lock_run, save_json, seed_all
 from .data import load_tables, split_plan
+from .geometry import reference_centre_scale
 from .metrics import strata_key, stratified_auc
 
 LAMBDAS = (0.0, 0.5, 1.0)
@@ -130,8 +131,12 @@ VARIANTS = {
     'S4': ({'channels': 'outer'}, None),
     'S6': ({}, None),
     'S7': ({}, None),
+    # the trial-leakage sensitivity analyses (protocol 7.5): geometry from 1 mm voxels (--geometry), and kinetic maps
+    # normalised to each patient's non-tumour tissue (--kinetic-reference)
+    'ISO': ({}, None),
+    'REF': ({}, None),
 }
-INPUT_VARIANTS = {'H6', 'S6', 'S7'}  # these change only the inputs (automatic masks, mesh setting) given by --geometry
+INPUT_VARIANTS = {'H6', 'S6', 'S7', 'ISO'}  # these change only the inputs (masks, mesh setting) given by --geometry
 
 
 def rank_loss(f, y, stratum):
@@ -387,7 +392,9 @@ def main(method):
     parser.add_argument('--configs', nargs='+', default=None,
                         help="subset of the grid (code tests; ablations reuse the main run's most-chosen config)")
     parser.add_argument('--variant', choices=sorted(VARIANTS), default=None,
-                        help='ablation from protocol section 6; outputs go to runs/<model>-<variant>')
+                        help='ablation from protocol section 6 (or 7.5); outputs go to runs/<model>-<variant>')
+    parser.add_argument('--kinetic-reference', type=Path, default=None,
+                        help='REF only: kinetic_reference.csv from cgmr.build_reference')
     parser.add_argument('--max-epochs', type=int, default=None, help='override the epoch ceiling (code tests only)')
     parser.add_argument('--outers', nargs='+', default=None,
                         help='only these outer splits, into runs/<model>/<analysis>/part-<outers> (merge_parts joins them)')
@@ -399,6 +406,8 @@ def main(method):
     habitats = getattr(method, 'habitats', False)  # Both: Method 2's half reads its own geometry
     if habitats != (args.habitat_geometry is not None):
         parser.error('--habitat-geometry is needed by Both and only by Both')
+    if (args.variant == 'REF') != (args.kinetic_reference is not None):
+        parser.error('--kinetic-reference is needed by the REF variant and only by it')
     grid = {n: c for n, c in method.grid.items()
             if (not args.configs or n in args.configs) and (keep_config is None or keep_config(c))}
     if not grid:
@@ -414,6 +423,12 @@ def main(method):
     if args.outers and not set(args.outers) <= set(all_outers):
         parser.error(f'--outers must be among {all_outers}')
     method.load(cohort.key.to_numpy(), args.geometry, *([args.habitat_geometry] if habitats else []))
+    if args.kinetic_reference:  # REF: the loaded inputs as if built from the reference-normalised kinetic maps
+        reference = pd.read_csv(args.kinetic_reference).set_index('key')
+        missing = sorted(set(cohort.key) - set(reference.index))
+        if missing:
+            raise ValueError(f'{len(missing)} patients have no reference statistics, e.g. keys {missing[:5]}')
+        method.reference(*reference_centre_scale(reference.loc[cohort.key]))
     name = method.name if not args.variant else f'{method.name}-{args.variant}'
     if args.variant in INPUT_VARIANTS:
         name += f'-{args.geometry.name}'
@@ -423,6 +438,7 @@ def main(method):
     lock_run(out, {'model': method.name, 'variant': args.variant, 'switches': switches, 'analysis': args.analysis,
                    'geometry': str(args.geometry),
                    **({'habitat_geometry': str(args.habitat_geometry)} if habitats else {}),
+                   **({'kinetic_reference': str(args.kinetic_reference)} if args.kinetic_reference else {}),
                    'patients': len(cohort), 'left_out_no_input': left_out,
                    'trials': args.trials, 'grid': grid, 'outers': args.outers, 'all_outers': all_outers,
                    'defaults': method.defaults, 'max_epochs_override': args.max_epochs, 'device': args.device,

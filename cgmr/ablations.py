@@ -40,7 +40,7 @@ def summarise(runs_dir, model, analysis='primary', reference='main'):
 
 def main():
     parser = base_args(__doc__)
-    parser.add_argument('--model', default='M2', choices=['M2', 'M4'])
+    parser.add_argument('--model', default='M2', choices=['M2', 'M4', 'B7', 'E1'])  # B7, E1: protocol 7.5's reruns
     parser.add_argument('--analysis', default='primary')
     parser.add_argument('--reference', default='main', help='run each variant is compared with: main or a variant ID')
     args = parser.parse_args()

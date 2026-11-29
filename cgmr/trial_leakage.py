@@ -22,6 +22,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 from sklearn.linear_model import LogisticRegressionCV
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import PredefinedSplit, StratifiedKFold, cross_val_predict
@@ -32,7 +33,7 @@ from .b1_clinical import GRID_C
 from .baselines import load_shape
 from .common import base_args, lock_run, save_json
 from .data import load_tables
-from .geometry import region_descriptor
+from .geometry import normalise_kinetics, normalise_shells, reference_centre_scale, region_descriptor
 
 THRESHOLD = 0.65
 N_BOOT = 2000
@@ -67,13 +68,17 @@ def pooled_test(x, trial, fold, n_boot=N_BOOT):
                 features=x.shape[1])
 
 
-def kinetic_features(geometry, keys):
-    """Mean, SD, p10, p50, p90 of each kinetic map in the tumour and in each tissue shell: 60 values per patient."""
+def kinetic_features(geometry, keys, reference=None):
+    """Mean, SD, p10, p50, p90 of each kinetic map in the tumour and in each tissue shell: 60 values per patient.
+    `reference` (centre, scale per patient) gives them from the reference-normalised maps (REF, protocol 7.5)."""
     rows = []
-    for key in keys:
+    for i, key in enumerate(keys):
         with np.load(Path(geometry) / 'habitat_inputs' / f'{key}.npz') as z:
-            tumour = region_descriptor(z['kinetics'].astype(np.float32), 1.0)[1:]
-            rows.append(np.r_[tumour, z['shells'][:, 1:].ravel()])  # a shell's tissue fraction is not kinetic
+            voxels, shells = z['kinetics'].astype(np.float32), z['shells']
+        if reference is not None:
+            voxels, shells = (f(x, reference[0][i], reference[1][i]) for f, x in
+                              ((normalise_kinetics, voxels), (normalise_shells, shells)))
+        rows.append(np.r_[region_descriptor(voxels, 1.0)[1:], shells[:, 1:].ravel()])  # tissue fraction: not kinetic
     return np.asarray(rows)
 
 
@@ -109,17 +114,23 @@ def main():
                         help="Method 2's geometry: habitat_inputs/ with the tumour voxels and shells")
     parser.add_argument('--stable', type=Path, required=True, help="B7's stable_features.json")
     parser.add_argument('--m4-run', type=Path, required=True, help="Method 4's run folder: embeddings.npz, selection.json")
+    parser.add_argument('--kinetic-reference', type=Path, default=None,
+                        help='kinetic_reference.csv: the kinetic maps reference-normalised (sensitivity analysis)')
     parser.add_argument('--name', default='main', help='output subfolder (a sensitivity analysis reruns the test)')
     args = parser.parse_args()
     out = args.output_dir / 'trial_leakage' / args.name
     lock_run(out, {'test': 'trial_leakage', 'threshold': THRESHOLD, 'grid_C': GRID_C, 'n_boot': N_BOOT,
-                   **{k: str(getattr(args, k)) for k in ('geometry', 'habitat_geometry', 'stable', 'm4_run')}})
+                   **{k: str(getattr(args, k)) for k in ('geometry', 'habitat_geometry', 'stable', 'm4_run',
+                                                         'kinetic_reference')}})
     cohort, folds = load_tables(args.output_dir)
     trial, fold = cohort.trial.to_numpy(), folds.cv_fold.to_numpy()
+    reference = None
+    if args.kinetic_reference:
+        reference = reference_centre_scale(pd.read_csv(args.kinetic_reference).set_index('key').loc[cohort.key])
     shape = load_shape(args.geometry)[json.loads(args.stable.read_text())['features']].reindex(cohort.key)
     has = shape.notna().all(axis=1).to_numpy()  # a mesh excluded from the shape analyses has no row
     results = {'shape': pooled_test(shape.to_numpy()[has], trial[has], fold[has]),
-               'kinetic_maps': pooled_test(kinetic_features(args.habitat_geometry, cohort.key), trial, fold),
+               'kinetic_maps': pooled_test(kinetic_features(args.habitat_geometry, cohort.key, reference), trial, fold),
                'method4': embedding_test(args.m4_run, cohort, folds)}
     for name, r in results.items():
         r['exceeds_threshold'] = bool(r['auc'] > THRESHOLD)

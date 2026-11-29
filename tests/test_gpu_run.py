@@ -41,3 +41,18 @@ def test_geometry_missing_from_the_bundle_comes_from_an_attached_kernel_output(t
         raise AssertionError('a geometry in no input was found')
     except FileNotFoundError:
         pass
+
+
+def test_the_bundle_gets_the_kinetic_reference_without_patient_ids(tmp_path):
+    import json
+
+    import pandas as pd
+    spec = importlib.util.spec_from_file_location('extend_bundle', Path(__file__).parents[1] / 'kaggle' / 'extend_bundle.py')
+    extend_bundle = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(extend_bundle)
+    (tmp_path / 'bundle').mkdir()
+    (tmp_path / 'bundle' / 'MANIFEST.json').write_text(json.dumps({'files': {}}))
+    pd.DataFrame({'pid': ['DUKE_001'], 'key': [5], 'washin_median': [0.1]}).to_csv(tmp_path / 'ref.csv', index=False)
+    manifest = extend_bundle.extend(tmp_path / 'bundle', tmp_path / 'out', [], reference=tmp_path / 'ref.csv')
+    table = pd.read_csv(tmp_path / 'out' / 'reference' / 'kinetic_reference.csv')
+    assert 'pid' not in table and table.key.tolist() == [5] and 'reference/kinetic_reference.csv' in manifest['files']

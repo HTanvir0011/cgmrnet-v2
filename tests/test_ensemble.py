@@ -61,3 +61,22 @@ def test_components_must_agree_on_b1(tmp_path):
     inner['B7'] = inner['B7'].assign(p_b1=expit(np.log(inner['B7'].p_b1 / (1 - inner['B7'].p_b1)) + 0.01))
     with pytest.raises(ValueError, match="disagree on B1"):
         stack(inner, None, 'primary')
+
+
+def test_a_sensitivity_analysis_restacks_with_a_replaced_component(tmp_path, monkeypatch):
+    import shutil
+    import sys
+
+    from cgmr import ensemble
+    write_runs(tmp_path / 'runs')
+    shutil.copytree(tmp_path / 'runs' / 'B7', tmp_path / 'runs' / 'B7-X')
+    base = ['ensemble', '--output-dir', str(tmp_path), '--components', 'B3', 'B5', 'B7']
+    for extra in ([], ['--replace', 'B7=B7-X', '--name', 'E1-X']):
+        monkeypatch.setattr(sys, 'argv', base + extra)
+        ensemble.main()
+    main, swapped = (pd.read_csv(tmp_path / 'runs' / n / 'primary' / 'inner_predictions.csv') for n in ('E1', 'E1-X'))
+    assert np.allclose(main.p, swapped.p)  # the same component, read from another folder
+    assert json.loads((tmp_path / 'runs' / 'E1-X' / 'primary' / 'config.json').read_text())['replaced'] == {'B7': 'B7-X'}
+    monkeypatch.setattr(sys, 'argv', base + ['--replace', 'B7=B7-X'])
+    with pytest.raises(SystemExit):  # a replaced E1 must not overwrite the main one
+        ensemble.main()

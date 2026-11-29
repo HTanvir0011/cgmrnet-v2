@@ -56,6 +56,18 @@ def close_mask(mask, spacing, radius_mm):
     return closed[tuple(slice(r, r + n) for r, n in zip(reach, mask.shape))] | mask
 
 
+def resample_isotropic(images, mask, spacing, mm=1.0):
+    """Trial-leakage sensitivity analysis (protocol 7.5): the phases (trilinear) and the mask (trilinear, kept where
+    >= 0.5) sampled every `mm` from the first voxel centre, before meshing."""
+    step = mm / np.asarray(spacing, float)
+    shape = tuple(int(np.floor((n - 1) / s + 1e-9)) + 1 for n, s in zip(mask.shape, step))
+
+    def sample(volume):
+        return ndimage.affine_transform(np.asarray(volume, np.float32), step, output_shape=shape, order=1, mode='nearest')
+
+    return tuple(sample(v) for v in images), sample(mask) >= 0.5, (mm,) * 3
+
+
 def mask_to_mesh(mask, spacing, pad=2):
     # padding closes the surface where the tumour touches the crop edge
     verts, faces, _, _ = marching_cubes(np.pad(mask.astype(np.float32), pad), level=0.5, spacing=tuple(spacing))
@@ -204,6 +216,11 @@ def shape_features(verts, faces, mask, spacing, k1, k2):
 KINETIC_RANGE = {'washin': (-0.5, 4.0), 'washout': (-0.5, 1.0), 'ser': (0.0, 3.0)}
 
 
+def denominator_floor(pre, tissue, floor_frac=0.05):
+    """v1's enhancement floor: a fraction of the median pre-contrast tissue signal."""
+    return max(float(np.median(np.abs(pre[tissue]))) * floor_frac, 1e-3)
+
+
 def kinetic_maps(pre, early, late, floor_frac=0.05):
     """Scale-invariant wash-in, washout and SER with v1's enhancement floor, clipped to fixed ranges.
 
@@ -212,7 +229,7 @@ def kinetic_maps(pre, early, late, floor_frac=0.05):
     was the only enhancing tissue. On five real cases the fixed ranges touch at most 0.1% of tumour voxels.
     """
     tissue = (np.abs(pre) > 1e-6) | (np.abs(early) > 1e-6) | (np.abs(late) > 1e-6)
-    floor = max(float(np.median(np.abs(pre[tissue]))) * floor_frac, 1e-3)
+    floor = denominator_floor(pre, tissue, floor_frac)
 
     def ratio(num, den):
         return num / np.where(np.abs(den) < floor, np.where(den < 0, -floor, floor), den)
@@ -282,3 +299,48 @@ def voxel_inputs(maps, mask, tissue, spacing, n=4096, seed=0):
         sel = ring & tissue.ravel()
         shells.append(region_descriptor(stack[sel], sel.sum() / max(ring.sum(), 1)))
     return stack[pick].astype(np.float16), np.stack(shells).astype(np.float32)
+
+
+# Reference-normalised kinetic maps (trial-leakage sensitivity analysis, protocol 7.5): each map minus its median over
+# the crop's non-tumour tissue, over the IQR there (cgmr.build_reference). The stored inputs are linear in the maps, so
+# they are transformed exactly.
+REFERENCE_SCALE_FLOOR = None  # per map; fixed from the label-free reference statistics before any variant input
+
+
+def reference_centre_scale(table):
+    """Per patient (rows of kinetic_reference.csv) and map: the centre (median) and the scale (IQR, floored)."""
+    if REFERENCE_SCALE_FLOOR is None:
+        raise RuntimeError('fix the IQR floor from the reference statistics before building any variant input')
+    centre = table[[f'{m}_median' for m in MAPS]].to_numpy(float)
+    iqr = table[[f'{m}_p75' for m in MAPS]].to_numpy(float) - table[[f'{m}_p25' for m in MAPS]].to_numpy(float)
+    if not (np.isfinite(centre).all() and np.isfinite(iqr).all()):
+        raise ValueError(f'no reference statistics for keys {list(table.index[~np.isfinite(centre + iqr).all(1)])}')
+    return centre, np.maximum(iqr, [REFERENCE_SCALE_FLOOR[m] for m in MAPS])
+
+
+def normalise_kinetics(values, centre, scale):
+    """Kinetic values [..., 3 maps]: each map minus its reference centre, over its reference scale."""
+    return (np.asarray(values, np.float32) - centre) / scale
+
+
+def normalise_shells(shells, centre, scale):
+    """Shell descriptors [shells, 16] (fraction, then mean, SD, p10, p50, p90 of each map) as if computed from the
+    normalised maps: the location statistics shift and scale, the SD only scales. An empty shell keeps its zeros."""
+    out = np.array(shells, np.float32)
+    for m in range(len(MAPS)):
+        mean, sd, p10, p50, p90 = 1 + 5 * m + np.arange(5)
+        out[:, [mean, p10, p50, p90]] = (out[:, [mean, p10, p50, p90]] - centre[m]) / scale[m]
+        out[:, sd] /= scale[m]
+    empty = np.asarray(shells)[:, 0] == 0
+    out[empty] = np.asarray(shells, np.float32)[empty]
+    return out
+
+
+def normalise_profiles(features, centre, scale):
+    """Point features [..., 31]: the 21 kinetic samples (map-major) as if sampled from the normalised maps (trilinear
+    sampling is linear, so this is exact); the other channels stay."""
+    out = np.array(features, np.float32)
+    n = len(OFFSETS_MM)
+    for m in range(len(MAPS)):
+        out[..., m * n:(m + 1) * n] = (out[..., m * n:(m + 1) * n] - centre[m]) / scale[m]
+    return out

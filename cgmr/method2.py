@@ -9,7 +9,7 @@ import torch.nn as nn
 from sklearn.cluster import KMeans
 
 from . import fusion
-from .geometry import SHELLS_MM, region_descriptor
+from .geometry import SHELLS_MM, normalise_kinetics, normalise_shells, region_descriptor
 
 PER_PATIENT = 512  # equal voxels per training patient for k-means, so large tumours do not dominate the habitats
 N_SHELLS = len(SHELLS_MM)
@@ -78,7 +78,7 @@ class Bags:
 class Method:
     """Method 2: kinetic habitats and 3D shells as MIL instances inside the Method 1 frame (protocol 5.3)."""
     name = 'M2'
-    ablations = 'AH'
+    ablations = 'AHR'  # first letters of the variants it runs: A1-A5, H2-H6, and REF (protocol 7.5)
     defaults = {'lr': 1e-3, 'epochs': 100, 'patience': 15, 'dropout': 0.2}
     grid = {f'k{k}_lam{lam:g}': {'k': k, 'lam': lam} for k in (2, 3, 4) for lam in fusion.LAMBDAS}
 
@@ -95,6 +95,11 @@ class Method:
             with np.load(f) as z:
                 self.voxels.append(z['kinetics'].astype(np.float32))
                 self.shells.append(z['shells'].astype(np.float32))
+
+    def reference(self, centre, scale):
+        """REF: tumour voxels and shell descriptors as if built from the reference-normalised maps."""
+        self.voxels = [normalise_kinetics(v, c, s) for v, c, s in zip(self.voxels, centre, scale)]
+        self.shells = [normalise_shells(sh, c, s) for sh, c, s in zip(self.shells, centre, scale)]
 
     def prepare(self, train, cfg, seed, device):
         # habitats depend on k and the run, not on lambda, so the grid's lambda values share one k-means fit

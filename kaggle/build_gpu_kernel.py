@@ -8,6 +8,8 @@ private, 2 x T4, with the private bundle dataset attached (uploaded after the li
                bundle; Internet off.
   --jobs both: S7 (automatic masks), then Both's outer splits 3-4 on one T4 and Both's outer splits 0-2 on the other,
                from the bundle's geometry_inputs/ (S7's profiles, Method 2's habitat inputs) and closed profiles; Internet off.
+  --jobs leak: the trial-leakage sensitivity analyses' Method 4 runs (ISO, REF) side by side; the iso1mm feature
+               kernel's output attached, and REF's reference statistics in the bundle; Internet off.
 
 Run: python kaggle/build_gpu_kernel.py --username <user> --jobs m4 --out <empty folder>, then kaggle kernels push -p <folder>
 """
@@ -44,6 +46,15 @@ KERNELS = {  # --jobs: kernel slug, jobs ([module, log, input, extra arguments])
              + [['cgmr.both', f"both_outers{''.join(o)}.log", 'geometry',
                  ['--habitat-geometry', 'geometry_inputs/mamamia-expert_default', '--outers', *o]]
                 for o in (['0', '1', '2'], ['3', '4'])], []),
+    # the trial-leakage sensitivity analyses (protocol 7.5), at λ = 0 like the input ablations: the geometry built from
+    # 1 mm voxels (the attached iso1mm feature kernel's output), and the closed profiles with reference-normalised
+    # kinetics (the bundle's reference/kinetic_reference.csv)
+    'leak': ('cgmrnet-v2-gpu-m4-leakage',
+             [['cgmr.method4', 'm4_ISO.log', 'geometry_inputs/mamamia-expert_iso1mm_close2',
+               ['--variant', 'ISO', '--configs', 'lam0']],
+              ['cgmr.method4', 'm4_REF.log', 'geometry',
+               ['--variant', 'REF', '--configs', 'lam0', '--kinetic-reference', 'reference/kinetic_reference.csv']]],
+             ['cgmrnet-v2-features-iso1mm']),
 }
 
 

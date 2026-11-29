@@ -9,7 +9,7 @@ import torch
 import torch.nn as nn
 
 from . import fusion
-from .geometry import CHANNELS, MAPS
+from .geometry import CHANNELS, MAPS, normalise_profiles
 
 POINTS, K, VIEWS, JITTER_MM = 1024, 16, 8, 0.2
 NORMAL = slice(CHANNELS.index('n_z'), CHANNELS.index('n_z') + 3)
@@ -123,7 +123,7 @@ class Clouds:
 class Method:
     """Method 4: kinetic surface profiles on the tumour mesh, a DGCNN inside the Method 1 frame (protocol 5.4)."""
     name = 'M4'
-    ablations = 'AS'
+    ablations = 'ASIR'  # first letters of the variants it runs: A1-A5, S1-S7, ISO and REF (protocol 7.5)
     embeds = True  # runs save patient embeddings for the trial-leakage test (protocol 7.5)
     defaults = {'lr': 1e-3, 'epochs': 60, 'patience': 10, 'dropout': 0.3}
     grid = {f'lam{lam:g}': {'lam': lam} for lam in fusion.LAMBDAS}
@@ -134,6 +134,11 @@ class Method:
     def load(self, keys, geometry):
         self.feats = fusion.load_npz(geometry / 'surface_profiles', keys, 'features')  # float16 [patients, 2048, 31]
         assert self.feats.shape[1:] == (2048, len(CHANNELS)), self.feats.shape
+
+    def reference(self, centre, scale):
+        """REF: the kinetic samples as if taken from the reference-normalised maps (kept in float16)."""
+        for i, (c, s) in enumerate(zip(centre, scale)):
+            self.feats[i] = normalise_profiles(self.feats[i], c, s).astype(np.float16)
 
     def prepare(self, train, cfg, seed, device):
         if device not in self.on_device:  # move the float16 bundle once, not once per run

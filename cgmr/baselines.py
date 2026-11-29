@@ -79,6 +79,8 @@ def main():
     parser.add_argument('--tables-root', type=Path, default=None, help='folder holding tables/ (default: --output-dir)')
     parser.add_argument('--analysis', default='primary', choices=['primary', 'loto'])
     parser.add_argument('--trials', nargs='+', default=None, help='restrict to these trials (code tests only)')
+    parser.add_argument('--name', default=None,
+                        help='run folder (default: the model), e.g. B7-ISO for the 1 mm sensitivity analysis (7.5)')
     args = parser.parse_args()
     cohort, folds = load_tables(args.tables_root or args.output_dir)
     if args.trials:
@@ -88,8 +90,8 @@ def main():
     cohort = cohort.join(table, on='key')
     # patients without imaging features keep B1's inputs; their imaging columns are median-imputed
     missing = int(cohort[table.columns].isna().all(axis=1).sum())
-    out = args.output_dir / 'runs' / args.model / args.analysis
-    lock_run(out, {'model': args.model, 'analysis': args.analysis, 'penalty': penalty, 'grid': grid,
+    out = args.output_dir / 'runs' / (args.name or args.model) / args.analysis
+    lock_run(out, {'model': args.model, 'name': args.name, 'analysis': args.analysis, 'penalty': penalty, 'grid': grid,
                    'imaging_columns': len(table.columns), 'source': str(args.radiomics or args.foundation or args.geometry),
                    'stable': str(args.stable) if args.stable else None, 'patients': len(cohort),
                    'patients_without_imaging': missing, 'trials': args.trials})

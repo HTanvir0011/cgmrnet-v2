@@ -5,8 +5,9 @@ BUILD.json and the case table (keys, trials, MAMA-MIA case IDs; no labels, no cl
 Steps: geometry (default setting), crops (B5/B6 inputs), robustness (6 settings x the 200-patient sample), radiomics,
 closed / robustness_closed: the same geometry after the 2 mm closing of the topology contingency (protocol 7.2),
 s6_remesh07 / s6_remesh15 / s6_smooth30: the closed geometry under S6's mesh settings for every patient (protocol 6), and
-auto / auto_closed: geometry from the out-of-fold automatic masks (automatic_masks.zip of kaggle/nnunet_run.py), and
-quality: automatic vs expert masks (Dice, HD95, ASSD; protocol 7.6).
+auto / auto_closed: geometry from the out-of-fold automatic masks (automatic_masks.zip of kaggle/nnunet_run.py),
+quality: automatic vs expert masks (Dice, HD95, ASSD; protocol 7.6), and the trial-leakage sensitivity analyses
+(protocol 7.5): iso1mm, the closed geometry from 1 mm voxels, and reference, the kinetic maps' reference statistics.
 Each step's folders are zipped into /kaggle/working/<step>.zip, so a download is a few files; summaries and QA tables
 also go to /kaggle/working/tables/ and run.json records timings, exit codes and package versions.
 
@@ -49,9 +50,14 @@ STEPS = {
     'auto_closed': ([['cgmr.build_geometry', '--mask-source', 'mamamia-auto', '--close-mm', '2']],
                     ['geometry/mamamia-auto_default_close2']),
     'quality': ([['cgmr.build_quality', '--mask-source', 'mamamia-auto']], ['quality/mamamia-auto']),  # protocol 7.6
+    # the trial-leakage sensitivity analyses (protocol 7.5): the closed geometry built from 1 mm voxels, and the kinetic
+    # maps' reference statistics over non-tumour tissue
+    'iso1mm': ([['cgmr.build_geometry', '--setting', 'iso1mm', '--close-mm', '2']], [f'geometry/{SOURCE}_iso1mm_close2']),
+    'reference': ([['cgmr.build_reference']], [f'reference/{SOURCE}']),
 }
 AUTO_STEPS = {'auto', 'auto_closed', 'quality'}
-SMALL = ('summary.json', 'config.json', 'mesh_qa.csv', 'log.csv', 'quality.csv')
+SMALL = ('summary.json', 'config.json', 'mesh_qa.csv', 'log.csv', 'quality.csv', 'shape_features.csv',
+         'kinetic_reference.csv')
 
 
 def find_mama_mia():

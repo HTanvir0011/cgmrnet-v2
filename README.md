@@ -26,6 +26,8 @@ Does pretreatment breast DCE-MRI predict pCR beyond receptor subtype and regimen
 | `cgmr/method2.py` | Method 2: fold-wise k-means habitats + 3D shells as MIL instances |
 | `cgmr/method4.py` | Method 4: DGCNN on surface kinetic profiles, joint rotation/reflection augmentation, 8-view inference |
 | `cgmr/both.py` | Both: Method 2's and Method 4's encoders trained together, their patient embeddings concatenated |
+| `cgmr/trial_leakage.py` | trial-leakage test (protocol 7.5): the trial predicted from B7's shape features, the kinetic maps and Method 4's embeddings |
+| `cgmr/build_reference.py` | the kinetic maps' quartiles over each crop's non-tumour tissue, for the reference-normalised sensitivity analysis (7.5) |
 | `tests/` | metric, fold, synthetic-shape and training-frame tests (B1 pairing, ranking loss, batches, rotations) |
 
 ## Run order (laptop)
