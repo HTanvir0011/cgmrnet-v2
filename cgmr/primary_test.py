@@ -63,7 +63,9 @@ def check(final, b1):
     if not final.pid.is_unique or set(final.pid) != set(b1.pid):
         raise ValueError('the final pipeline does not hold every patient exactly once')
     ref = b1.set_index('pid').loc[final.pid]
-    same = (final.set_index('pid')[IDS[1:]].astype(str) == ref[IDS[1:]].astype(str)).all()
+    # NACT-Pilot has no label on either side; pandas 3 keeps a missing value missing in str columns
+    mine, theirs = (f[IDS[1:]].astype(str).fillna('') for f in (final.set_index('pid'), ref))
+    same = (mine == theirs).all()
     if not same.all():
         raise ValueError(f"the final pipeline and B1's run disagree on {', '.join(same.index[~same])}")
     gap = np.abs(logit(final.p_b1) - logit(ref.p)).max()

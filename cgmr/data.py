@@ -14,6 +14,8 @@ CHEMO = ['chemo_anthra_taxane', 'chemo_anti_her2', 'chemo_platinum_parp',
          'chemo_immunotherapy', 'chemo_other_targeted']
 N_FOLDS = 5
 FOLD_SEED = 2026
+NACT_KEY = 10000  # NACT-Pilot (external) keys are 10000 + case number, apart from the study keys 0-1449
+EXTERNAL = 'external.csv'  # NACT-Pilot's model inputs, written by cgmr.mamamia; no label (protocol 3)
 
 
 def build_cohort(metadata_csv, v1_audit_csv):
@@ -73,9 +75,13 @@ def robustness_sample(cohort, n=200, seed=FOLD_SEED):
 
 
 def split_plan(folds, analysis):
-    """Yields (outer, run, train, val, test) boolean masks; test is None for the external fit."""
+    """Yields (outer, run, train, val, test) boolean masks. External patients (cv_fold -1, NACT-Pilot) are only ever
+    the external analysis's test; without them its test is None."""
     cv = folds.cv_fold.to_numpy()
     trial = folds.trial.to_numpy()
+    external = cv < 0
+    if external.any() and analysis != 'external':
+        raise ValueError(f'external patients are tested in the external analysis only, not in {analysis}')
     if analysis == 'primary':
         for f in range(N_FOLDS):
             test = cv == f
@@ -89,20 +95,27 @@ def split_plan(folds, analysis):
                 yield t, r, ~test & (cv != r), ~test & (cv == r), test
     elif analysis == 'external':
         for r in range(N_FOLDS):
-            yield 'all', r, cv != r, cv == r, None
+            yield 'all', r, ~external & (cv != r), cv == r, external if external.any() else None
     else:
         raise ValueError(analysis)
 
 
-def load_tables(root):
+def load_tables(root, external=False):
     """The study cohort: once cgmr.mamamia has run, patients without a MAMA-MIA case (no mask) are left out of every
-    model (protocol section 2); the folds keep their assignments."""
+    model (protocol section 2); the folds keep their assignments. external=True appends NACT-Pilot's patients
+    (tables/external.csv) without labels and with cv_fold -1, as the external analysis's test (protocol 3)."""
     cohort = pd.read_csv(root / 'tables' / 'cohort.csv')
     folds = pd.read_csv(root / 'tables' / 'folds.csv')
     assert (cohort.pid.to_numpy() == folds.pid.to_numpy()).all()
     if 'mama_mia_id' in cohort:
         keep = cohort.mama_mia_id.notna().to_numpy()
         cohort, folds = cohort[keep].reset_index(drop=True), folds[keep].reset_index(drop=True)
+    if external:
+        nact = pd.read_csv(root / 'tables' / EXTERNAL)
+        if 'pcr' in nact:  # NACT-Pilot is opened once, by cgmr.h2_test at gate 3; no model sees its labels
+            raise ValueError(f'{EXTERNAL} must not hold labels')
+        cohort = pd.concat([cohort, nact], ignore_index=True)
+        folds = pd.concat([folds, nact[['pid', 'key', 'trial']].assign(cv_fold=-1)], ignore_index=True)
     return cohort, folds
 
 

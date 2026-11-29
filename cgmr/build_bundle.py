@@ -16,7 +16,7 @@ from pathlib import Path
 import pandas as pd
 
 from .common import REPO, base_args, code_sha256, protocol_status, save_json
-from .data import CHEMO, load_tables
+from .data import CHEMO, EXTERNAL, load_tables
 
 COLUMNS = ['key', 'trial', 'subtype', 'pcr', 'age', 'race_white', 'race_black', 'hr', 'her2', *CHEMO]
 
@@ -31,6 +31,13 @@ def build(tables_root, geometry, crops, bundle):
     (bundle / 'tables').mkdir(parents=True)
     cohort[COLUMNS].assign(pid=pseudo)[['pid'] + COLUMNS].to_csv(bundle / 'tables' / 'cohort.csv', index=False)
     folds.assign(pid=pseudo).to_csv(bundle / 'tables' / 'folds.csv', index=False)
+    external = Path(tables_root) / 'tables' / EXTERNAL
+    n_external = 0
+    if external.exists():  # NACT-Pilot's inputs for the external analysis: keyed, without labels or case IDs
+        nact = pd.read_csv(external)[[c for c in COLUMNS if c != 'pcr']]
+        nact.assign(pid='k' + nact.key.astype(str))[['pid'] + list(nact.columns)].to_csv(bundle / 'tables' / EXTERNAL,
+                                                                                          index=False)
+        n_external = len(nact)
     counts = {}
     for source, target in [(geometry and Path(geometry) / 'surface_profiles', 'geometry/surface_profiles'),
                            (crops and Path(crops), 'image_crops')]:
@@ -46,7 +53,8 @@ def build(tables_root, geometry, crops, bundle):
     for name in ('PROTOCOL.md', 'PROTOCOL.sha256'):
         if (REPO / 'protocol' / name).exists():
             shutil.copy2(REPO / 'protocol' / name, bundle / 'protocol' / name)
-    manifest = {'created': time.strftime('%Y-%m-%dT%H:%M:%S'), 'patients': len(cohort), 'files': counts,
+    manifest = {'created': time.strftime('%Y-%m-%dT%H:%M:%S'), 'patients': len(cohort),
+                'external_patients': n_external, 'files': counts,
                 'geometry': str(geometry), 'crops': str(crops), 'code_sha256': code_sha256(), **protocol_status()}
     save_json(bundle / 'MANIFEST.json', manifest)
     return manifest
@@ -54,7 +62,8 @@ def build(tables_root, geometry, crops, bundle):
 
 def restore(run_dir, tables_root):
     """Replaces the bundle's pseudonym k<key> by the real pid in a run's prediction files, in place."""
-    pids = load_tables(Path(tables_root))[0].set_index('key').pid
+    root = Path(tables_root)
+    pids = load_tables(root, external=(root / 'tables' / EXTERNAL).exists())[0].set_index('key').pid
     for path in sorted(Path(run_dir).glob('*predictions.csv')):
         frame = pd.read_csv(path)
         real = frame.key.map(pids)

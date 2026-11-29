@@ -2,7 +2,8 @@
 
 Run: python -m cgmr.mamamia
 Adds mama_mia_id and the chemo_* classes to <output-dir>/tables/cohort.csv (rows, labels and folds unchanged) and
-writes tables/mama_mia_match.csv (per-patient pCR and receptor agreement) and tables/mama_mia_summary.json.
+writes tables/mama_mia_match.csv (per-patient pCR and receptor agreement), tables/mama_mia_summary.json and
+tables/external.csv (NACT-Pilot's model inputs, without its labels).
 MAMA-MIA records agents for I-SPY2 and NACT-Pilot, only anti-HER2 therapy for Duke, and nothing for I-SPY1; the
 missing classes are median-imputed per training part like any B1 input.
 """
@@ -16,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from .common import base_args, save_json
-from .data import CHEMO
+from .data import CHEMO, EXTERNAL, NACT_KEY
 
 AGENT_CLASSES = {
     'chemo_anthra_taxane': ('paclitaxel', 'taxane', 'anthracycline', 'fec100'),
@@ -46,6 +47,24 @@ def chemo_classes(clinical):
     duke = (clinical.dataset == 'DUKE').to_numpy()
     out.loc[duke, 'chemo_anti_her2'] = clinical.anti_her2_neu_therapy[duke]  # Duke records anti-HER2 therapy only
     return out
+
+
+def external_table(clinical):
+    """NACT-Pilot's model inputs (protocol 2-3), keyed 10000 + case number, without the label. BreastDCEDL, the study's
+    source of age and race, has no NACT-Pilot; MAMA-MIA's age agrees with it within a year, and its 'caucasian' and
+    'african american' with our white and black, in every matched study patient (DECISIONS). Subtype follows HR and
+    HER2 and is unknown when they leave it open; missing inputs stay missing (imputed per training part, as in B1)."""
+    nact = clinical[clinical.dataset == 'NACT']
+    hr, her2, ethnicity = nact.hr, nact.her2, nact.ethnicity
+    subtype = np.select([her2 == 1, (hr == 1) & (her2 == 0), (hr == 0) & (her2 == 0)],
+                        ['her2pos', 'hrpos_her2neg', 'tnbc'], 'unknown')
+    table = pd.DataFrame({
+        'pid': nact.index, 'key': [NACT_KEY + int(c.split('_')[1]) for c in nact.index], 'trial': 'nact',
+        'subtype': subtype, 'age': nact.age,
+        'race_white': (ethnicity == 'caucasian').astype(float).where(ethnicity.notna()),
+        'race_black': (ethnicity == 'african american').astype(float).where(ethnicity.notna()),
+        'hr': hr, 'her2': her2, **{c: nact[c] for c in CHEMO}, 'mama_mia_id': nact.index})
+    return table.sort_values('key').reset_index(drop=True)
 
 
 WINDOW = 256  # in-plane voxels around the tumour, as BreastDCEDL MinCrop
@@ -163,6 +182,10 @@ def main():
         'pcr': agree('pcr', 'pcr_mama_mia'), 'hr': agree('hr', 'hr_mama_mia'), 'her2': agree('her2', 'her2_mama_mia'),
         'chemo_known_by_trial': cohort.groupby('trial')[CHEMO].agg(lambda s: int(s.notna().sum())).to_dict('index'),
     }
+    external = external_table(clinical)
+    external.to_csv(tables / EXTERNAL, index=False)
+    summary['external'] = {'patients': len(external), 'subtypes': external.subtype.value_counts().to_dict(),
+                           'inputs_known': external[['age', 'race_white', 'hr', 'her2'] + CHEMO].notna().sum().to_dict()}
     save_json(tables / 'mama_mia_summary.json', summary)
     for key, value in summary.items():
         print(f'{key}: {value}')

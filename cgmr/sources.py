@@ -13,10 +13,9 @@ from types import SimpleNamespace
 import pandas as pd
 
 from . import mamamia, mincrop
-from .data import load_tables, robustness_sample
+from .data import NACT_KEY, load_tables, robustness_sample
 
 MASK_SOURCES = ['mamamia-expert', 'mamamia-auto', 'breastdcedl']
-NACT_KEY = 10000  # NACT-Pilot (external) keys are 10000 + case number, apart from the study keys 0-1449
 
 
 def add_args(parser):

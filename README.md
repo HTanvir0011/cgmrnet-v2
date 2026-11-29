@@ -8,9 +8,9 @@ Does pretreatment breast DCE-MRI predict pCR beyond receptor subtype and regimen
 |---|---|
 | `cgmr/common.py` | paths (laptop and Kaggle), seeding, run locking (`config.json` with code and protocol hashes) |
 | `cgmr/metrics.py` | tie-aware AUC and AP; pooled trial × subtype stratified concordance (primary endpoint); stratified bootstrap |
-| `cgmr/data.py` | cohort table, fold table, split plans (`primary`, `loto`, `external`) |
+| `cgmr/data.py` | cohort table, fold table, split plans (`primary`, `loto`, `external`, whose test is NACT-Pilot) |
 | `cgmr/b1_clinical.py` | B1 clinical logistic regression through the split plans |
-| `cgmr/mamamia.py` | MAMA-MIA import (case IDs, chemotherapy classes, label check) and `load_case`: pre / early / last phase, slice axis first, 256² window, header spacing |
+| `cgmr/mamamia.py` | MAMA-MIA import (case IDs, chemotherapy classes, label check, NACT-Pilot's label-free inputs in `tables/external.csv`) and `load_case`: pre / early / last phase, slice axis first, 256² window, header spacing |
 | `cgmr/sources.py` | the patients a builder processes (study cohort, or a Kaggle case table without labels) and where their images and masks are read |
 | `cgmr/mincrop.py` | BreastDCEDL MinCrop reader: `(Z, 256, 256)` arrays, spacing from metadata (code tests) |
 | `cgmr/geometry.py` | mask → mesh in mm, QA, shape features, curvature, kinetic maps, surface profiles, Method 2 voxel inputs |
@@ -29,6 +29,7 @@ Does pretreatment breast DCE-MRI predict pCR beyond receptor subtype and regimen
 | `cgmr/trial_leakage.py` | trial-leakage test (protocol 7.5): the trial predicted from B7's shape features, the kinetic maps and Method 4's embeddings |
 | `cgmr/build_reference.py` | the kinetic maps' quartiles over each crop's non-tumour tissue, for the reference-normalised sensitivity analysis (7.5) |
 | `cgmr/secondary.py` | secondary analyses (protocol sections 1 and 4): every model against B1, H3, AUC (DeLong), calibration, decision curves, subgroups, run-to-run SD; outer predictions read only with `--unseal` at gate 3 |
+| `cgmr/h2_test.py` | H2 (protocol section 4): LOTO's dC_strat per held-out trial and NACT-Pilot's descriptive dC_strat (`--analysis loto` or `external`); held-out predictions and NACT-Pilot's labels read only with `--unseal`, once, after the gate-3 runs |
 | `tests/` | metric, fold, synthetic-shape and training-frame tests (B1 pairing, ranking loss, batches, rotations) |
 
 ## Run order (laptop)

@@ -279,7 +279,7 @@ def run_nested(method, cohort, folds, analysis, grid, device, epochs=None, log=p
     inner-validation C_strat is chosen, and the mean of its inner runs' test probabilities is the prediction.
     `switches` (an ablation's) are merged into every config; `outers` restricts the run to those outer splits.
     A list passed as `embeddings` receives every fit's validation and test embeddings (Method 4)."""
-    y = cohort.pcr.to_numpy()
+    y = cohort.pcr.fillna(-1).to_numpy()  # external patients (NACT-Pilot) have no label; only train and val rows read y
     stratum = np.unique(strata_key(cohort.trial, cohort.subtype), return_inverse=True)[1]
     base = cohort[['pid', 'key', 'trial', 'subtype', 'pcr']]
     plan = [step for step in split_plan(folds, analysis) if outers is None or str(step[0]) in outers]
@@ -363,7 +363,7 @@ def merge_parts(run_dir):
     if not configs or any(c[k] != configs[0][k] for c in configs for k in SAME) or outers != sorted(configs[0]['all_outers']):
         raise ValueError(f"{run_dir}: the parts are not one run split by outer splits: {[c['outers'] for c in configs]}")
     for name in ('inner_predictions.csv', 'predictions.csv'):
-        if (parts[0] / name).exists():  # no predictions.csv in the external analysis
+        if (parts[0] / name).exists():  # no predictions.csv when a plan has no test patients
             merged = pd.concat([pd.read_csv(p / name) for p in parts], ignore_index=True)
             if name == 'predictions.csv':
                 merged = merged.sort_values('pid', kind='stable')
@@ -412,7 +412,7 @@ def main(method):
             if (not args.configs or n in args.configs) and (keep_config is None or keep_config(c))}
     if not grid:
         parser.error('no grid config left after --configs and --variant')
-    cohort, folds = load_tables(args.tables_root or args.output_dir)
+    cohort, folds = load_tables(args.tables_root or args.output_dir, external=args.analysis == 'external')
     if args.trials:
         keep = cohort.trial.isin(args.trials).to_numpy()
         cohort, folds = cohort[keep].reset_index(drop=True), folds[keep].reset_index(drop=True)

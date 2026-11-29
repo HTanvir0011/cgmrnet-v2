@@ -77,12 +77,12 @@ def main():
     parser.add_argument('--radiomics', type=Path, help='B3: features.csv from cgmr.build_radiomics')
     parser.add_argument('--foundation', type=Path, help='B9: per-patient embeddings of the frozen encoder')
     parser.add_argument('--tables-root', type=Path, default=None, help='folder holding tables/ (default: --output-dir)')
-    parser.add_argument('--analysis', default='primary', choices=['primary', 'loto'])
+    parser.add_argument('--analysis', default='primary', choices=['primary', 'loto', 'external'])
     parser.add_argument('--trials', nargs='+', default=None, help='restrict to these trials (code tests only)')
     parser.add_argument('--name', default=None,
                         help='run folder (default: the model), e.g. B7-ISO for the 1 mm sensitivity analysis (7.5)')
     args = parser.parse_args()
-    cohort, folds = load_tables(args.tables_root or args.output_dir)
+    cohort, folds = load_tables(args.tables_root or args.output_dir, external=args.analysis == 'external')
     if args.trials:
         keep = cohort.trial.isin(args.trials).to_numpy()
         cohort, folds = cohort[keep].reset_index(drop=True), folds[keep].reset_index(drop=True)

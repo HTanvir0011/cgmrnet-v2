@@ -1,6 +1,8 @@
-"""B1: L2 logistic regression on clinical inputs, through the primary CV and LOTO plans (protocol 5.1).
+"""B1: L2 logistic regression on clinical inputs, through the primary CV and LOTO plans (protocol 5.1), and the
+external fit on all 1,427 that predicts NACT-Pilot (--analyses external, at gate 3).
 
 Run: python -m cgmr.b1_clinical   -> <output-dir>/runs/B1/<analysis>/{predictions.csv,metrics.json,config.json}
+The external analysis has no labels to score: its NACT-Pilot predictions are written, not summarised.
 """
 import numpy as np
 import pandas as pd
@@ -77,20 +79,25 @@ def run(cohort, folds, analysis):
         part = cohort.loc[test, ['pid', 'key', 'trial', 'subtype', 'pcr']].assign(p=preds, analysis=analysis, outer=outer)
         rows.append(part)
     predictions = pd.concat(rows).sort_values('pid').reset_index(drop=True)
-    assert predictions.pid.is_unique and len(predictions) == len(cohort)
+    tested = int((folds.cv_fold < 0).sum()) if analysis == 'external' else len(cohort)
+    assert predictions.pid.is_unique and len(predictions) == tested
     return predictions, chosen
 
 
 def main():
     parser = base_args(__doc__)
-    parser.add_argument('--analyses', nargs='+', default=['primary', 'loto'])
+    parser.add_argument('--analyses', nargs='+', default=['primary', 'loto'], choices=['primary', 'loto', 'external'])
     args = parser.parse_args()
-    cohort, folds = load_tables(args.output_dir)
     for analysis in args.analyses:
+        cohort, folds = load_tables(args.output_dir, external=analysis == 'external')
         out = args.output_dir / 'runs' / 'B1' / analysis
         lock_run(out, {'model': 'B1', 'analysis': analysis, 'features': FEATURES, 'grid_C': GRID_C})
         predictions, chosen = run(cohort, folds, analysis)
         predictions.to_csv(out / 'predictions.csv', index=False)
+        if analysis == 'external':  # NACT-Pilot is opened once, by cgmr.h2_test at gate 3
+            save_json(out / 'metrics.json', {'selected': chosen})
+            print(f'external: {len(predictions)} NACT-Pilot predictions written, not summarised')
+            continue
         y, p = predictions.pcr.to_numpy(), predictions.p.to_numpy()
         metrics = summary(y, p, predictions.trial, predictions.subtype)
         metrics['c_strat_ci'] = bootstrap_delta(y, p, None, strata_key(predictions.trial, predictions.subtype))

@@ -1,6 +1,6 @@
 """E1: stacked ensemble of the image models over B1 (protocol 5.5, amendment v1.1).
 
-Run: python -m cgmr.ensemble [--analysis primary] [--components B3 B5 B6 B7 B9 M2 M4]
+Run: python -m cgmr.ensemble [--analysis primary|loto|external] [--components B3 B5 B6 B7 B9 M2 M4]
      python -m cgmr.ensemble --replace M2=M2-REF M4=M4-REF --name E1-REF  (a sensitivity analysis, protocol 7.5)
 Each component is read from <output-dir>/runs/<model>/<analysis>/ at the config it chose in each outer split. A
 patient's image score is z_k = logit(p_k) - logit(p_B1) for the models built on B1 (B3, B7, B9, M2, M4) and
@@ -9,7 +9,9 @@ z_k = logit(p_k) for the image-only ones (B5, B6). In each outer split the stack
 with z standardised and an L2 penalty of 1 on w and gamma, is fitted by maximum likelihood on the components' pooled
 inner-validation predictions and applied to their outer-test predictions. E1's own inner-validation predictions are
 cross-fitted (inner fold r gets a stacker fitted on the other inner folds), so its inner C_strat can be compared with
-the single models' in the representation choice. A component that has not been run is left out and logged.
+the single models' in the representation choice. A component that has not been run is left out and logged. In the
+external analysis the one stacker, fitted on the inner runs over all 1,427, predicts NACT-Pilot, whose strata it has
+not seen (gamma 0).
 Writes <output-dir>/runs/<name: E1>/<analysis>/{config.json, inner_predictions.csv, predictions.csv, selection.json}; as for
 every model, outer-fold predictions are written but not summarised before gate 3.
 """
@@ -108,8 +110,7 @@ def stack(inner_parts, test_parts, analysis):
 
 def main():
     parser = base_args(__doc__)
-    # shortcut: no 'external' analysis yet; add it if E1 becomes the final pipeline (NACT-Pilot predictions)
-    parser.add_argument('--analysis', default='primary', choices=['primary', 'loto'])
+    parser.add_argument('--analysis', default='primary', choices=['primary', 'loto', 'external'])
     parser.add_argument('--components', nargs='+', default=COMPONENTS, choices=COMPONENTS)
     parser.add_argument('--replace', nargs='+', default=[], metavar='COMPONENT=RUN',
                         help="read a component from another run folder, e.g. M4=M4-REF (sensitivity analyses, 7.5)")
