@@ -160,3 +160,12 @@ def test_reference_statistics_use_non_tumour_tissue_above_the_floor():
     assert row['reference_voxels'] == 4 * 10 * 6 - 8 and row['enhancing_voxels'] == 4 * 2 * 6
     assert row['washin_median'] == 0 and row['ser_median'] == 1 and row['ser_enhancing_median'] == 2
     assert np.isclose(row['ser_plateau_share'], 184 / 232)
+
+
+def test_ser_is_referenced_to_the_enhancing_tissue_and_the_scale_is_floored():
+    import pandas as pd
+    stats = {f'{m}_{s}': [v] for m, v in (('washin', 0.2), ('washout', 0.1), ('ser', 1.0), ('ser_enhancing', 0.8))
+             for s in ('median', 'p25', 'p75')}
+    table = pd.DataFrame(stats).assign(washin_p75=0.22, washout_p75=0.5, ser_enhancing_p75=1.6)
+    centre, scale = g.reference_centre_scale(table)
+    assert np.allclose(centre, [[0.2, 0.1, 0.8]]) and np.allclose(scale, [[0.05, 0.4, 0.8]])

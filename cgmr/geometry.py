@@ -304,18 +304,21 @@ def voxel_inputs(maps, mask, tissue, spacing, n=4096, seed=0):
 # Reference-normalised kinetic maps (trial-leakage sensitivity analysis, protocol 7.5): each map minus its median over
 # the crop's non-tumour tissue, over the IQR there (cgmr.build_reference). The stored inputs are linear in the maps, so
 # they are transformed exactly.
-REFERENCE_SCALE_FLOOR = None  # per map; fixed from the label-free reference statistics before any variant input
+# Fixed from the label-free reference statistics before any variant input (DECISIONS, 2026-11-29): SER is set to 1
+# wherever nothing enhances (its median over all reference voxels is 1 in 98.9% of patients), so its reference is the
+# enhancing part; the floor binds for no patient (smallest IQRs 0.16, 0.11 and 0.32).
+REFERENCE_COLUMNS = {'washin': 'washin', 'washout': 'washout', 'ser': 'ser_enhancing'}
+REFERENCE_SCALE_FLOOR = 0.05
 
 
 def reference_centre_scale(table):
     """Per patient (rows of kinetic_reference.csv) and map: the centre (median) and the scale (IQR, floored)."""
-    if REFERENCE_SCALE_FLOOR is None:
-        raise RuntimeError('fix the IQR floor from the reference statistics before building any variant input')
-    centre = table[[f'{m}_median' for m in MAPS]].to_numpy(float)
-    iqr = table[[f'{m}_p75' for m in MAPS]].to_numpy(float) - table[[f'{m}_p25' for m in MAPS]].to_numpy(float)
+    columns = [REFERENCE_COLUMNS[m] for m in MAPS]
+    centre = table[[f'{c}_median' for c in columns]].to_numpy(float)
+    iqr = table[[f'{c}_p75' for c in columns]].to_numpy(float) - table[[f'{c}_p25' for c in columns]].to_numpy(float)
     if not (np.isfinite(centre).all() and np.isfinite(iqr).all()):
         raise ValueError(f'no reference statistics for keys {list(table.index[~np.isfinite(centre + iqr).all(1)])}')
-    return centre, np.maximum(iqr, [REFERENCE_SCALE_FLOOR[m] for m in MAPS])
+    return centre, np.maximum(iqr, REFERENCE_SCALE_FLOOR)
 
 
 def normalise_kinetics(values, centre, scale):
