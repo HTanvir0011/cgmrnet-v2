@@ -29,6 +29,7 @@ Does pretreatment breast DCE-MRI predict pCR beyond receptor subtype and regimen
 | `cgmr/trial_leakage.py` | trial-leakage test (protocol 7.5): the trial predicted from B7's shape features, the kinetic maps and Method 4's embeddings |
 | `cgmr/build_reference.py` | the kinetic maps' quartiles over each crop's non-tumour tissue, for the reference-normalised sensitivity analysis (7.5) |
 | `cgmr/secondary.py` | secondary analyses (protocol sections 1 and 4): every model against B1, H3, AUC (DeLong), calibration, decision curves, subgroups, run-to-run SD; outer predictions read only with `--unseal` at gate 3 |
+| `cgmr/b5_published.py` | the B5 consistency check: the BreastDCEDL authors' released ViT predictions against B5's inner-validation predictions on the patients outside BreastDCEDL's training split |
 | `cgmr/h2_test.py` | H2 (protocol section 4): LOTO's dC_strat per held-out trial and NACT-Pilot's descriptive dC_strat (`--analysis loto` or `external`); held-out predictions and NACT-Pilot's labels read only with `--unseal`, once, after the gate-3 runs |
 | `tests/` | metric, fold, synthetic-shape and training-frame tests (B1 pairing, ranking loss, batches, rotations) |
 
