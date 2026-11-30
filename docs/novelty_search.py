@@ -40,9 +40,13 @@ KINETIC = ['kinetic', 'kinetics', 'wash-in', 'washout', 'wash-out', 'signal enha
 PROFILE = ['intensity profile', 'intensity profiles', 'enhancement profile', 'enhancement profiles', 'radial profile',
            'radial profiles', 'radial gradient', 'surface normal', 'normal direction', 'along the normal',
            'boundary profile', 'margin profile', 'margin sharpness', 'ray casting']
-# Each query is a list of blocks: the phrases in a block are joined by OR, the blocks by AND
+UNWRAP = ['polar transform', 'polar transformation', 'polar coordinate', 'polar coordinates', 'polar representation',
+          'spherical projection', 'spherical coordinates', 'spherical harmonics', 'spherical map', 'unwrapped',
+          'unwrapping', 'unfolded', 'unfolding', 'radial sampling', 'ray-based']
+# Each query is a list of blocks: the phrases in a block are joined by OR, the blocks by AND. Q6 was added after the
+# first run, before the reading (DECISIONS): a recall check for margins sampled along rays or unwrapped into 2D maps
 QUERIES = {'Q1': [SHAPE, BREAST, MRI, RESPONSE], 'Q2': [SHAPE, BREAST, MRI], 'Q3': [POINTS, TUMOUR, OUTCOME],
-           'Q4': [MARGIN, KINETIC, BREAST, MRI, RESPONSE], 'Q5': [PROFILE, BREAST, MRI]}
+           'Q4': [MARGIN, KINETIC, BREAST, MRI, RESPONSE], 'Q5': [PROFILE, BREAST, MRI], 'Q6': [UNWRAP, BREAST, MRI]}
 
 
 def render(query, phrase):
@@ -124,10 +128,10 @@ def arxiv(query):
 
 
 def works(filter_):
-    """Every OpenAlex work matching a filter."""
-    cursor = '*'
-    while cursor:
-        page = get('https://api.openalex.org/works', {'filter': filter_, 'per-page': 200, 'cursor': cursor}).json()
+    """Every OpenAlex work matching a filter (numbered pages: cursor paging needs an API key since 2026)."""
+    number = 1
+    while number:
+        page = get('https://api.openalex.org/works', {'filter': filter_, 'per-page': 200, 'page': number}).json()
         checked('OpenAlex', page['meta']['count'])
         for w in page['results']:
             words = w.get('abstract_inverted_index') or {}
@@ -137,7 +141,7 @@ def works(filter_):
                    'venue': source, 'doi': (w.get('doi') or '').removeprefix('https://doi.org/'),
                    'pmid': (w.get('ids') or {}).get('pmid', '').rsplit('/', 1)[-1],
                    'openalex': w['id'].rsplit('/', 1)[-1], 'abstract': abstract}
-        cursor = page['meta'].get('next_cursor') if page['results'] else None
+        number = number + 1 if page['results'] and number * 200 < page['meta']['count'] else 0
 
 
 def openalex(query):
