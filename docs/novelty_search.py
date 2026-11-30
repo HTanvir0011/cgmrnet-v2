@@ -1,6 +1,6 @@
 """The novelty search (DECISIONS, 2026-11-30): has Method 4's representation already been published?
 
-Runs five fixed queries in PubMed, Europe PMC (preprints; PubMed covers its journal records), arXiv and OpenAlex
+Runs six fixed queries (Q6 added before the reading) in PubMed, Europe PMC (preprints; PubMed covers its journal records), arXiv and OpenAlex
 (in place of Google Scholar, which has no API) over titles and abstracts, and merges the records into
 docs/novelty_search.csv: one row per record (keyed by its normalised title), with every source and query that found
 it. The screening columns (category, reason) are filled in by hand; a rerun keeps them and leaves new records blank.
