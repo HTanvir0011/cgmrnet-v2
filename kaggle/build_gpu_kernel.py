@@ -10,6 +10,9 @@ private, 2 x T4, with the private bundle dataset attached (uploaded after the li
                from the bundle's geometry_inputs/ (S7's profiles, Method 2's habitat inputs) and closed profiles; Internet off.
   --jobs leak: the trial-leakage sensitivity analyses' Method 4 runs (ISO, REF) side by side; the iso1mm feature
                kernel's output attached, and REF's reference statistics in the bundle; Internet off.
+  --jobs h2both: gate 3's H2 runs of Both (LOTO, its held-out trials in parts, and the external analysis), from bundle
+               version 5, which carries NACT-Pilot's label-free inputs; Internet off.
+  --jobs h2m4b5b6: the same for Method 4, B5 and B6, with the crops kernel's output attached and Internet on for B5.
 
 Run: python kaggle/build_gpu_kernel.py --username <user> --jobs m4 --out <empty folder>, then kaggle kernels push -p <folder>
 """
@@ -55,6 +58,24 @@ KERNELS = {  # --jobs: kernel slug, jobs ([module, log, input, extra arguments])
               ['cgmr.method4', 'm4_REF.log', 'geometry',
                ['--variant', 'REF', '--configs', 'lam0', '--kinetic-reference', 'reference/kinetic_reference.csv']]],
              ['cgmrnet-v2-features-iso1mm']),
+    # gate 3's H2 runs (protocol 4 and 5.5), LOTO and the external analysis (NACT-Pilot's inputs in bundle version 5),
+    # in two sessions balanced over the two T4s from the primary runs' fit times: Both alone (LOTO's held-out trials in
+    # parts, merged at the end), and Method 4 with B5 and B6 (Internet on and the crops attached, as for b5b6)
+    'h2both': ('cgmrnet-v2-gpu-h2-both',
+               [['cgmr.both', f'both_{name}.log', 'geometry',
+                 ['--habitat-geometry', 'geometry_inputs/mamamia-expert_default', *extra]]
+                for name, extra in (('external', ['--analysis', 'external']),
+                                    ('loto_ispy1', ['--analysis', 'loto', '--outers', 'ispy1']),
+                                    ('loto_ispy2', ['--analysis', 'loto', '--outers', 'ispy2']),
+                                    ('loto_duke', ['--analysis', 'loto', '--outers', 'duke']))], []),
+    'h2m4b5b6': ('cgmrnet-v2-gpu-h2-m4-b5-b6',
+                 [['cgmr.b5_vit', 'b5_loto.log', 'crops', ['--analysis', 'loto']],
+                  ['cgmr.method4', 'm4_loto.log', 'geometry', ['--analysis', 'loto']],
+                  ['cgmr.b5_vit', 'b5_external.log', 'crops', ['--analysis', 'external']],
+                  ['cgmr.method4', 'm4_external.log', 'geometry', ['--analysis', 'external']],
+                  ['cgmr.b6_resnet3d', 'b6_external.log', 'crops', ['--analysis', 'external']],
+                  ['cgmr.b6_resnet3d', 'b6_loto.log', 'crops', ['--analysis', 'loto']]],
+                 ['cgmrnet-v2-features-crops']),
 }
 
 
@@ -75,7 +96,7 @@ def main():
                                          .replace('JOBS = None', f'JOBS = {jobs!r}'), encoding='utf-8')
     meta = {'id': f'{args.username}/{slug}', 'title': slug, 'code_file': 'gpu_run.py', 'language': 'python',
             'kernel_type': 'script', 'is_private': 'true', 'enable_gpu': 'true', 'enable_tpu': 'false',
-            'enable_internet': str(args.jobs == 'b5b6').lower(), 'machine_shape': 'NvidiaTeslaT4',
+            'enable_internet': str(args.jobs in ('b5b6', 'h2m4b5b6')).lower(), 'machine_shape': 'NvidiaTeslaT4',
             'dataset_sources': [f'{args.username}/cgmrnet-v2-tensors'], 'competition_sources': [],
             'kernel_sources': [f'{args.username}/{k}' for k in kernels], 'model_sources': []}
     (args.out / 'kernel-metadata.json').write_text(json.dumps(meta, indent=2))
