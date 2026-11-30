@@ -32,6 +32,7 @@ Does pretreatment breast DCE-MRI predict pCR beyond receptor subtype and regimen
 | `cgmr/b5_published.py` | the B5 consistency check: the BreastDCEDL authors' released ViT predictions against B5's inner-validation predictions on the patients outside BreastDCEDL's training split |
 | `cgmr/h2_test.py` | H2 (protocol section 4): LOTO's dC_strat per held-out trial and NACT-Pilot's descriptive dC_strat (`--analysis loto` or `external`); held-out predictions and NACT-Pilot's labels read only with `--unseal`, once, after the gate-3 runs |
 | `docs/novelty_search.py` | the novelty search for Method 4's claim: fixed queries in PubMed, Europe PMC, arXiv and OpenAlex, with citation snowballing; records and screening in `docs/novelty_search.csv` (a rerun keeps the screening) |
+| `reports/gate3_readings.py` | gate-3 readings written after the freeze (descriptive): ablations and trial-leakage variants on the outer folds, and the image models against B2 |
 | `tests/` | metric, fold, synthetic-shape and training-frame tests (B1 pairing, ranking loss, batches, rotations) |
 
 ## Run order (laptop)
@@ -106,5 +107,5 @@ Defaults: `--data-root C:/BDCL/data` (metadata, v1 audit, `mama_mia/`, `extracte
 
 - Mesh files (`.ply`) store coordinates in array order `(z, y, x)` mm, so axes look swapped in MeshLab; shapes are correct.
 - Until MAMA-MIA masks arrive, geometry runs on BreastDCEDL I-SPY masks to build and test the code only. Those outputs are not study data.
-- Training scripts print only epochs and timings. Outer-fold test predictions stay sealed, unsummarised, until gate 3 (protocol section 9).
+- Training scripts print only epochs and timings. Outer-fold test predictions stayed sealed, unsummarised, until gate 3 (protocol section 9), which opened them once on 2026-11-30; the primary test and the secondary analyses are not rerun with `--unseal`.
 - Patient-level files never leave the laptop. Only derived tensors with integer keys go to a private Kaggle dataset (protocol section 8).
