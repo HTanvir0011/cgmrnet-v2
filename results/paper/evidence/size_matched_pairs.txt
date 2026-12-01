@@ -1,0 +1,1 @@
+patients with volume 1425 of 1427; pairs: all 71024, size-matched 23047; B1 C_strat on matched pairs 0.610

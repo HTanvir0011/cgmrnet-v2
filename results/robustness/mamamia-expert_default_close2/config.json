@@ -1,0 +1,19 @@
+{
+  "step": "robustness",
+  "default": "C:\\BDCL\\outputs\\geometry\\mamamia-expert_default_close2",
+  "perturbed": [
+    "C:\\BDCL\\outputs\\geometry\\mamamia-expert_remesh07_close2",
+    "C:\\BDCL\\outputs\\geometry\\mamamia-expert_remesh15_close2",
+    "C:\\BDCL\\outputs\\geometry\\mamamia-expert_smooth30_close2",
+    "C:\\BDCL\\outputs\\geometry\\mamamia-expert_smooth0_close2",
+    "C:\\BDCL\\outputs\\geometry\\mamamia-expert_erode1_close2",
+    "C:\\BDCL\\outputs\\geometry\\mamamia-expert_dilate1_close2",
+    "C:\\BDCL\\outputs\\geometry\\mamamia-auto_default_close2"
+  ],
+  "threshold": 0.75,
+  "code_sha256": "578741962e292ffa358ecad3efb17b4124631467c660cb2bed3951b49de7e24a",
+  "git_commit": "96557a2440628da1d83f7163befe11b7c04f23a9",
+  "started": "2026-11-27T02:13:44",
+  "protocol_sha256": "f19321ffe19dd3d0807b968a9a823c5f4d2fe2f95894d1425775874cd7f26ef2",
+  "frozen": false
+}

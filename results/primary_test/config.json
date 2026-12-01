@@ -1,0 +1,16 @@
+{
+  "test": "primary",
+  "candidates": [
+    "M2",
+    "M4",
+    "Both",
+    "E1"
+  ],
+  "unsealed": true,
+  "n_boot": 2000,
+  "code_sha256": "17184e426d85a3096baa211050beeb8d84205f95f8dce68c921e0e2e17ebd890",
+  "git_commit": "96593bba74df6222166231618f4664cc5428cda0",
+  "started": "2026-11-30T10:55:26",
+  "protocol_sha256": "cb0174efb2c6779e69f25c54a197a96ddcd356b5b747323ad35ebb5621ecfcf1",
+  "frozen": true
+}

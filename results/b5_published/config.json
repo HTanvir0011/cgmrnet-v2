@@ -1,0 +1,16 @@
+{
+  "check": "b5_published",
+  "published": "C:\\BDCL\\data\\breastdcedl_predictions\\BreastDCEDL_vit_pcr_predictions.csv",
+  "metadata": "C:\\BDCL\\data\\BreastDCEDL_metadata_min_crop.csv",
+  "published_sha256": "7c5ee035b0d4181507ab6f2b4e76c1e2648fd6fa190f92510f9f645cf3d36b98",
+  "held_out": [
+    1,
+    2
+  ],
+  "n_boot": 2000,
+  "code_sha256": "17184e426d85a3096baa211050beeb8d84205f95f8dce68c921e0e2e17ebd890",
+  "git_commit": "97ff05de7f957c05e66d5609032fd7865f593df9",
+  "started": "2026-11-30T01:12:48",
+  "protocol_sha256": "cb0174efb2c6779e69f25c54a197a96ddcd356b5b747323ad35ebb5621ecfcf1",
+  "frozen": true
+}

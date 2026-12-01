@@ -1,0 +1,16 @@
+{
+  "step": "build_quality",
+  "trials": [
+    "ispy2",
+    "duke",
+    "ispy1",
+    "nact"
+  ],
+  "mask_source": "mamamia-auto",
+  "patients": 1491,
+  "code_sha256": "dddd6a99d383f6aa4db0a39fd080abccad543a85362fdc10c48541ace173f96a",
+  "git_commit": null,
+  "started": "2026-11-26T12:49:00",
+  "protocol_sha256": "c8066880b68bbd4b98433b3f22e49df1892de4b210d3c13c7547d33bade0345e",
+  "frozen": false
+}

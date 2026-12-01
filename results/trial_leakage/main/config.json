@@ -1,0 +1,20 @@
+{
+  "test": "trial_leakage",
+  "threshold": 0.65,
+  "grid_C": [
+    0.01,
+    0.1,
+    1.0,
+    10.0
+  ],
+  "n_boot": 2000,
+  "geometry": "C:\\BDCL\\outputs\\geometry\\mamamia-expert_default_close2",
+  "habitat_geometry": "C:\\BDCL\\outputs\\geometry\\mamamia-expert_default",
+  "stable": "C:\\BDCL\\outputs\\robustness\\mamamia-expert_default_close2\\stable_features.json",
+  "m4_run": "C:\\BDCL\\outputs\\runs\\M4\\primary",
+  "code_sha256": "21bac8af876a80ee104ff20ee6760dad6b98714e972dea7907f45c46cde23c9f",
+  "git_commit": "fd30e31dd71792e23ab0534375fb9dbb7d305608",
+  "started": "2026-11-29T13:02:16",
+  "protocol_sha256": "cb0174efb2c6779e69f25c54a197a96ddcd356b5b747323ad35ebb5621ecfcf1",
+  "frozen": true
+}

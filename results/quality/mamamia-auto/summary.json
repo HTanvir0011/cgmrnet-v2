@@ -1,0 +1,39 @@
+{
+  "patients": 1491,
+  "errors": 0,
+  "by_trial": {
+    "duke": {
+      "patients": 277,
+      "missed": 1,
+      "dice_median": 0.8280643372157516,
+      "dice_main_median": 0.8539702493190865,
+      "hd95_mm_median": 7.78083604835332,
+      "assd_mm_median": 1.4898972911887813
+    },
+    "ispy1": {
+      "patients": 170,
+      "missed": 0,
+      "dice_median": 0.8282602047083848,
+      "dice_main_median": 0.8369961577424927,
+      "hd95_mm_median": 5.48670687710861,
+      "assd_mm_median": 1.312033957407433
+    },
+    "ispy2": {
+      "patients": 980,
+      "missed": 1,
+      "dice_median": 0.8782812378784081,
+      "dice_main_median": 0.8949379110107696,
+      "hd95_mm_median": 4.696334176205903,
+      "assd_mm_median": 0.8881969978494898
+    },
+    "nact": {
+      "patients": 64,
+      "missed": 0,
+      "dice_median": 0.876429633821588,
+      "dice_main_median": 0.8758120038890616,
+      "hd95_mm_median": 4.259404544673762,
+      "assd_mm_median": 0.8241757816090356
+    }
+  },
+  "seconds_per_patient_median": 4.62
+}

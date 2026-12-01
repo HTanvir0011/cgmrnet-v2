@@ -1,0 +1,79 @@
+file,copied,reason,kb
+ablations/B7_primary_inner.csv,yes,,1.1
+ablations/E1_primary_inner.csv,yes,,2.1
+ablations/E1_primary_inner_vs_A3.csv,yes,,2.1
+ablations/M2_primary_inner.csv,yes,,6.5
+ablations/M4_primary_inner.csv,yes,,8.0
+ablations/M4_primary_inner_vs_A3.csv,yes,,9.2
+b5_published/b5_published.json,yes,,4.4
+b5_published/config.json,yes,,0.6
+b5_published/scores.csv,no,ID column,95.6
+gate3/ablations_outer.csv,yes,,4.4
+gate3/against_b2.csv,yes,,0.6
+gate3/config.json,yes,,0.3
+gates/G1.json,yes,,1.6
+gates/G2.json,yes,,0.5
+h2/external/config.json,yes,,0.4
+h2/external/final_pipeline.json,yes,,0.2
+h2/external/h2_test.json,yes,,1.0
+h2/external/predictions.csv,no,ID column,4.9
+h2/loto/config.json,yes,,0.4
+h2/loto/final_pipeline.json,yes,,0.7
+h2/loto/h2_test.json,yes,,2.5
+h2/loto/loto.csv,yes,,0.5
+h2/loto/predictions.csv,no,ID column,96.1
+paper/evidence/by_group_vs_size.csv,yes,,0.9
+paper/evidence/by_trial.csv,yes,,0.6
+paper/evidence/loto_models.csv,yes,,0.4
+paper/evidence/size_dependence.csv,yes,,0.2
+paper/evidence/size_matched.csv,yes,,0.4
+paper/evidence/size_matched_pairs.txt,yes,,0.1
+paper/figures/fig1_pipeline.pdf,yes,,23.1
+paper/figures/fig1_pipeline.png,yes,,184.2
+paper/figures/fig2_geometry.pdf,yes,,563.3
+paper/figures/fig2_geometry.png,yes,,362.6
+paper/figures/fig3_icc.pdf,yes,,44.6
+paper/figures/fig3_icc.png,yes,,381.5
+paper/figures/fig4_calibration_decision.pdf,yes,,26.5
+paper/figures/fig4_calibration_decision.png,yes,,170.6
+paper/tables/1_cohort.csv,yes,,0.9
+paper/tables/2_models.csv,yes,,1.4
+paper/tables/3_ablations.csv,yes,,3.1
+paper/tables/4_loto.csv,yes,,0.5
+paper/tables/5_nact_pilot.csv,yes,,0.2
+paper/tables/6_segmentation.csv,yes,,0.4
+paper/tables/tables.md,yes,,7.7
+paper/xai/m4_outer0_run1.pt,yes,,330.4
+paper/xai/run.log,yes,,1.4
+paper/xai/summary.json,yes,,1.3
+paper/xai/test_points.npz,no,excluded array,6281.7
+paper/xai/test_scores.csv,no,ID column,30.3
+paper/xai/training.json,yes,,0.1
+primary_test/config.json,yes,,0.4
+primary_test/final_pipeline.json,yes,,1.2
+primary_test/predictions.csv,no,ID column,112.1
+primary_test/primary_test.json,yes,,1.3
+quality/mamamia-auto/config.json,yes,,0.4
+quality/mamamia-auto/quality.csv,no,ID column,207.7
+quality/mamamia-auto/summary.json,yes,,1.0
+robustness/mamamia-expert_default/config.json,yes,,0.8
+robustness/mamamia-expert_default/icc.csv,yes,,8.1
+robustness/mamamia-expert_default/stable_features.json,yes,,0.8
+robustness/mamamia-expert_default_close2/config.json,yes,,0.9
+robustness/mamamia-expert_default_close2/icc.csv,yes,,9.1
+robustness/mamamia-expert_default_close2/stable_features.json,yes,,0.9
+secondary/calibration.csv,yes,,1.6
+secondary/config.json,yes,,0.5
+secondary/decision_curve.csv,yes,,3.3
+secondary/final_vs_b1.csv,yes,,0.8
+secondary/h3.csv,yes,,0.2
+secondary/models.csv,yes,,2.8
+secondary/subgroups.csv,yes,,0.9
+secondary/subtypes.csv,yes,,0.6
+secondary/variability.csv,yes,,3.3
+trial_leakage/iso1mm/config.json,yes,,0.8
+trial_leakage/iso1mm/trial_leakage.json,yes,,7.2
+trial_leakage/main/config.json,yes,,0.7
+trial_leakage/main/trial_leakage.json,yes,,7.2
+trial_leakage/refnorm/config.json,yes,,0.8
+trial_leakage/refnorm/trial_leakage.json,yes,,7.2

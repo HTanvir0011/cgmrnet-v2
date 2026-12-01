@@ -1,0 +1,18 @@
+,Duke,I-SPY1,I-SPY2,NACT-Pilot
+Patients,277,170,980,64
+pCR,63 (23%),49 (29%),316 (32%),11 (17%)
+"Age, median (IQR)",47 (42-55),49 (42-54),49 (41-56),48 (40-54)
+Age missing,0,0,3,0
+Race white,173 (62%),128 (75%),784 (80%),45 (70%)
+Race black,82 (30%),31 (18%),116 (12%),3 (5%)
+Race other,22 (8%),11 (6%),77 (8%),7 (11%)
+Race missing,0,0,3,9
+Subtype HR+/HER2-,119 (43%),67 (39%),381 (39%),21 (33%)
+Subtype HER2+,78 (28%),54 (32%),241 (25%),15 (23%)
+Subtype Triple-negative,80 (29%),44 (26%),358 (37%),11 (17%)
+Subtype Unknown,0 (0%),5 (3%),0 (0%),17 (27%)
+Anthracycline or taxane,not recorded,not recorded,928 (95%),64 (100%)
+Anti-HER2,76 (27%),not recorded,290 (30%),0 (0%)
+Platinum or PARP inhibitor,not recorded,not recorded,70 (7%),0 (0%)
+Immunotherapy,not recorded,not recorded,69 (7%),0 (0%)
+Other targeted,not recorded,not recorded,424 (43%),0 (0%)

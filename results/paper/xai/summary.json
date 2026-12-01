@@ -1,0 +1,53 @@
+{
+  "outer": 0,
+  "run": 1,
+  "config": "lam0",
+  "C": 0.1,
+  "alpha": 0.10119897127151489,
+  "training": {
+    "epochs": 23,
+    "best_val_objective": 0.5169493556022644,
+    "minutes": 51.9
+  },
+  "agreement": {
+    "validation_patients": 288,
+    "pearson_logit": 0.9701184243869302,
+    "c_strat_retrained": 0.7219325686478971,
+    "c_strat_frozen": 0.7247132429614181,
+    "frozen_epochs": 24,
+    "retrained_epochs": 23
+  },
+  "occlusion": {
+    "full": {
+      "c_strat": 0.6741024747298711,
+      "mean_abs_delta_f": 0.0
+    },
+    "kinetics": {
+      "c_strat": 0.649355176019519,
+      "mean_abs_delta_f": 3.8106324672698975
+    },
+    "flags": {
+      "c_strat": 0.6734053677239457,
+      "mean_abs_delta_f": 0.19042107462882996
+    },
+    "curvature": {
+      "c_strat": 0.6472638550017428,
+      "mean_abs_delta_f": 1.8900827169418335
+    },
+    "normals": {
+      "c_strat": 0.6706169397002439,
+      "mean_abs_delta_f": 0.24439798295497894
+    },
+    "size": {
+      "c_strat": 0.6747995817357965,
+      "mean_abs_delta_f": 0.2041902393102646
+    },
+    "b1_only": {
+      "c_strat": 0.5803415824329035
+    },
+    "sd_f_full": 4.961956024169922
+  },
+  "test_patients": 285,
+  "torch": "2.15.0+cpu",
+  "device": "cpu"
+}

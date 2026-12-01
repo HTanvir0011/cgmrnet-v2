@@ -1,0 +1,19 @@
+﻿trained: {'epochs': 23, 'best_val_objective': 0.5169493556022644, 'minutes': 51.9}
+agreement: {'validation_patients': 288, 'pearson_logit': 0.9701184243869302, 'c_strat_retrained': 0.7219325686478971, 'c_strat_frozen': 0.7247132429614181, 'frozen_epochs': 24, 'retrained_epochs': 23}
+.\.venv\Scripts\python.exe : C:\BDCL\cgmrnet_v2\reports\xai_method4.py:168: UserWarning: Converting a tensor with 
+requires_grad=True to a scalar may lead to unexpected behavior.
+At line:1 char:399
++ ... | Out-Null; .\.venv\Scripts\python.exe -u reports\xai_method4.py --th ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (C:\BDCL\cgmrnet...ected behavior.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Consider using tensor.detach() first. (Triggered internally at 
+C:\actions-runner\_work\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:821.)
+  alpha = float(model.alpha)
+kinetics {'c_strat': 0.649355176019519, 'mean_abs_delta_f': 3.8106324672698975}
+flags {'c_strat': 0.6734053677239457, 'mean_abs_delta_f': 0.19042107462882996}
+curvature {'c_strat': 0.6472638550017428, 'mean_abs_delta_f': 1.8900827169418335}
+normals {'c_strat': 0.6706169397002439, 'mean_abs_delta_f': 0.24439798295497894}
+size {'c_strat': 0.6747995817357965, 'mean_abs_delta_f': 0.2041902393102646}
+wrote C:\BDCL\outputs\paper\xai

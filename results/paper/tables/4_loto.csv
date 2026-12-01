@@ -1,0 +1,5 @@
+Held-out trial,Pipeline chosen,Patients,pCR,Pairs,C_strat,B1,dC_strat (95% CI),p (Holm)
+I-SPY2,Method 2 (habitats and shells),980,316,65315,0.554,0.548,+0.007 (-0.031 to +0.045),0.734 (0.734)
+Duke,Method 4 (kinetic surface profiles),277,63,4123,0.585,0.546,+0.039 (-0.034 to +0.110),0.273 (0.546)
+I-SPY1,E1 stacked ensemble,170,49,1586,0.555,0.641,-0.086 (-0.195 to +0.018),0.111 (0.333)
+Pooled (untested),per trial,1427,428,71024,0.556,0.550,+0.006 (-0.028 to +0.040),

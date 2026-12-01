@@ -1,0 +1,11 @@
+{
+  "test": "h2",
+  "analysis": "external",
+  "unsealed": true,
+  "n_boot": 2000,
+  "code_sha256": "17184e426d85a3096baa211050beeb8d84205f95f8dce68c921e0e2e17ebd890",
+  "git_commit": "7ecf210de6685d9cd72e6476fee09313c3d8a55d",
+  "started": "2026-12-01T01:08:51",
+  "protocol_sha256": "cb0174efb2c6779e69f25c54a197a96ddcd356b5b747323ad35ebb5621ecfcf1",
+  "frozen": true
+}

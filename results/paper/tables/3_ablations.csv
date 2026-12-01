@@ -1,0 +1,31 @@
+Run,Compared with,Patients,C_strat,Difference (95% CI),Gain over B1
+"B7, 1 mm geometry (7.5)",B7 clinical + 3D shape,1427,0.656,-0.001 (-0.005 to +0.002),+0.057
+E1 with Method 4 at lambda 0,E1 stacked ensemble,1427,0.661,+0.003 (-0.002 to +0.007),+0.062
+E1 with the 1 mm variants (7.5),E1 stacked ensemble,1427,0.658,-0.000 (-0.006 to +0.005),+0.059
+E1 with the reference-normalised variants (7.5),E1 stacked ensemble,1427,0.657,-0.001 (-0.010 to +0.008),+0.058
+"Method 2, A1 concatenation fusion",Method 2 (habitats and shells),1427,0.606,-0.004 (-0.025 to +0.016),+0.006
+"Method 2, A2 no FiLM",Method 2 (habitats and shells),1427,0.617,+0.007 (-0.008 to +0.021),+0.017
+"Method 2, A3 lambda 0",Method 2 (habitats and shells),1427,0.609,-0.001 (-0.006 to +0.004),+0.009
+"Method 2, A4 image score alone",Method 2 (habitats and shells),1427,0.562,-0.048 (-0.087 to -0.008),-0.038
+"Method 2, A5 clinical model trained jointly",Method 2 (habitats and shells),1427,0.604,-0.006 (-0.021 to +0.007),+0.004
+"Method 2, H2 habitats only",Method 2 (habitats and shells),1427,0.630,+0.020 (+0.003 to +0.037),+0.030
+"Method 2, H3 shells only",Method 2 (habitats and shells),1427,0.601,-0.009 (-0.028 to +0.011),+0.002
+"Method 2, H5 k = 2",Method 2 (habitats and shells),1427,0.612,+0.002 (-0.007 to +0.011),+0.012
+"Method 2, H5 k = 4",Method 2 (habitats and shells),1427,0.605,-0.005 (-0.017 to +0.007),+0.006
+"Method 2, H6 automatic masks",Method 2 (habitats and shells),1425,0.610,-0.000 (-0.018 to +0.017),+0.010
+"Method 2, reference-normalised kinetics (7.5)",Method 2 (habitats and shells),1427,0.599,-0.011 (-0.028 to +0.008),-0.000
+"Method 4, A1 concatenation fusion","Method 4, A3 lambda 0",1427,0.660,-0.001 (-0.022 to +0.017),+0.061
+"Method 4, A2 no FiLM","Method 4, A3 lambda 0",1427,0.668,+0.006 (-0.004 to +0.015),+0.068
+"Method 4, A3 lambda 0",Method 4 (kinetic surface profiles),1427,0.662,+0.005 (-0.003 to +0.013),+0.062
+"Method 4, A4 image score alone","Method 4, A3 lambda 0",1427,0.637,-0.025 (-0.059 to +0.008),+0.037
+"Method 4, A5 clinical model trained jointly","Method 4, A3 lambda 0",1427,0.661,-0.001 (-0.011 to +0.008),+0.062
+"Method 4, 1 mm geometry (7.5)","Method 4, A3 lambda 0",1427,0.661,-0.001 (-0.010 to +0.008),+0.062
+"Method 4, reference-normalised kinetics (7.5)","Method 4, A3 lambda 0",1427,0.668,+0.006 (-0.007 to +0.018),+0.068
+"Method 4, S1 geometry only","Method 4, A3 lambda 0",1427,0.660,-0.002 (-0.025 to +0.020),+0.060
+"Method 4, S2 kinetics at the surface only","Method 4, A3 lambda 0",1427,0.670,+0.008 (-0.011 to +0.026),+0.070
+"Method 4, S3 inner rim","Method 4, A3 lambda 0",1427,0.665,+0.003 (-0.008 to +0.015),+0.066
+"Method 4, S4 outer band","Method 4, A3 lambda 0",1427,0.667,+0.005 (-0.011 to +0.022),+0.067
+"Method 4, S6 remesh 0.7 mm","Method 4, A3 lambda 0",1426,0.667,+0.004 (-0.006 to +0.015),+0.065
+"Method 4, S6 remesh 1.5 mm","Method 4, A3 lambda 0",1427,0.669,+0.007 (-0.002 to +0.015),+0.069
+"Method 4, S6 30 smoothing steps","Method 4, A3 lambda 0",1427,0.667,+0.005 (-0.005 to +0.016),+0.068
+"Method 4, S7 automatic masks","Method 4, A3 lambda 0",1425,0.657,-0.005 (-0.024 to +0.016),+0.058

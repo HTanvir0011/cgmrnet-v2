@@ -1,0 +1,40 @@
+{
+  "pairs": 138,
+  "delta_c_strat": {
+    "estimate": -0.1014492753623189,
+    "ci_low": -0.30434782608695654,
+    "ci_high": 0.0797101449275362,
+    "n_boot": 2000
+  },
+  "final": {
+    "patients": 64,
+    "pcr": 11,
+    "c_strat": 0.43478260869565216,
+    "c_strat_trial_balanced": 0.43478260869565216,
+    "c_strat_by_trial": {
+      "nact": 0.43478260869565216
+    },
+    "auc": 0.5831903945111492,
+    "auc_by_trial": {
+      "nact": 0.5831903945111492
+    },
+    "average_precision": 0.23785159313881069,
+    "brier": 0.15483848376193138
+  },
+  "b1": {
+    "patients": 64,
+    "pcr": 11,
+    "c_strat": 0.5362318840579711,
+    "c_strat_trial_balanced": 0.5362318840579711,
+    "c_strat_by_trial": {
+      "nact": 0.5362318840579711
+    },
+    "auc": 0.6157804459691252,
+    "auc_by_trial": {
+      "nact": 0.6157804459691252
+    },
+    "average_precision": 0.2705616439309514,
+    "brier": 0.1467775209613021
+  },
+  "unlabelled": 0
+}
