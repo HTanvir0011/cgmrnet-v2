@@ -165,7 +165,7 @@ def main():
     parser.add_argument('--data-root', type=Path, default=Path('C:/BDCL/data/extracted'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--attention-from', type=Path, default=None,
-                        help="Fig7_xai.json from bcr_figures.py: render only the attention image of its pCR example")
+                        help="Fig5_xai.json from bcr_figures.py: render only the attention image of its pCR example")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     if args.attention_from:

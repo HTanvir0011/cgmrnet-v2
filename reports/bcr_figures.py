@@ -4,12 +4,12 @@ Springer artwork rules: Arial 8 pt at final size; full width 160 mm or one colum
 text block); vector PDF with TrueType fonts embedded, plus a 600-dpi PNG; NPG colours with the final pipeline always
 red, and a marker shape as well as a colour for every series; no titles inside the images (captions are in the text).
 
-  Fig3_discrimination   dC_strat against B1 (all models) and against B2 (size), and C_strat by trial
-  Fig4_ablations        Method 4's ablations and robustness variants against its lambda = 0 run (outer folds)
-  Fig5_calibration      calibration by deciles and decision curves (final pipeline and B1)
-  Fig6_transfer         leave-one-trial-out and NACT-Pilot dC_strat, with the within-trial estimate
-  Fig7_xai              attention and attributions on two test tumours, occlusion, score against size, embeddings
+  Fig3_discrimination   dC_strat against B1 (all models) and against B2 (size), and C_strat by trial and subtype
+  Fig4_calibration      calibration by deciles and decision curves (final pipeline and B1), one column
+  Fig5_xai              attention and attributions on two test tumours, occlusion, score against size, embeddings
   FigS1_icc             ICC(3,1) of the 20 shape features under the seven robustness settings (supplement)
+  FigS2_ablations       Method 4's ablations and robustness variants against its lambda = 0 run (supplement)
+  FigS3_transfer        leave-one-trial-out and NACT-Pilot dC_strat, with the within-trial estimate (supplement)
 
 Run: python reports/bcr_figures.py --out C:/BDCL/paper_BCR/latex [--only Fig3_discrimination ...]
 """
@@ -112,27 +112,29 @@ def fig3(root, out):
     forest(b, rows_b, xlabel='\u0394C$_{strat}$ vs B2 (95% CI)', xlim=(-0.05, 0.05))
     b.set_xticks([-0.04, 0, 0.04], ['−0.04', '0', '0.04'])
     label(b, 'b', x=-1.05)
+    # (c) clinical model, clinical model + size, final pipeline within each trial and subtype (paper/evidence)
     c = fig.add_subplot(gs[2])
-    fin, ref = primary['final'], primary['b1']
-    cats = [('Duke', 'duke'), ('I-SPY1', 'ispy1'), ('I-SPY2', 'ispy2')]
-    vals = [(n, ref['c_strat_by_trial'][k], fin['c_strat_by_trial'][k]) for n, k in cats]
-    vals += [('Pooled', ref['c_strat'], fin['c_strat']), ('Trial-balanced', ref['c_strat_trial_balanced'],
-                                                             fin['c_strat_trial_balanced'])]
-    n = len(vals)
-    for i, (name, v_b1, v_fin) in enumerate(vals):
+    groups = pd.read_csv(root / 'paper' / 'evidence' / 'by_trial.csv').set_index('model')
+    cats = ['Duke', 'I-SPY1', 'I-SPY2', 'HR+/HER2-', 'HER2+', 'Triple-negative', 'pooled']
+    names = {'HR+/HER2-': 'HR+/HER2−', 'pooled': 'All pairs'}
+    n = len(cats)
+    for i, cat in enumerate(cats):
         y = n - 1 - i
-        c.plot([v_b1, v_fin], [y, y], color=GRID, lw=2.2, solid_capstyle='round', zorder=1)
-        c.plot(v_b1, y, 'o', ms=5, color=GREYBLUE, zorder=2)
-        c.plot(v_fin, y, 'D', ms=5, color=RED, zorder=3)
-    c.set_yticks(range(n), [v[0] for v in vals][::-1])
-    c.axhline(1.5, color=GRID, lw=0.6)
-    c.set_ylim(-0.6, n + 1.0)
+        vals = [groups.loc[m, cat] for m in ('B1', 'B2', 'E1')]
+        c.plot([min(vals), max(vals)], [y, y], color=GRID, lw=2.2, solid_capstyle='round', zorder=1)
+        c.plot(vals[0], y, 'o', ms=4.5, color=GREYBLUE, zorder=2)
+        c.plot(vals[1], y, 's', ms=4.5, color=TEAL, mfc='white', mew=1.1, zorder=3)
+        c.plot(vals[2], y, 'D', ms=4.5, color=RED, zorder=4)
+    c.set_yticks(range(n), [names.get(x, x) for x in cats][::-1])
+    c.axhline(0.5, color=GRID, lw=0.6); c.axhline(3.5, color=GRID, lw=0.6)
+    c.set_ylim(-0.6, n + 1.6)
     c.tick_params(axis='y', length=0); c.spines['left'].set_visible(False)
     c.set_xlim(0.5, 0.72); c.set_xlabel('C$_{strat}$')
     c.grid(axis='x', color=GRID, lw=0.4); c.set_axisbelow(True)
-    c.legend(handles=[Line2D([], [], marker='o', ls='', color=GREYBLUE, label='B1'),
+    c.legend(handles=[Line2D([], [], marker='o', ls='', color=GREYBLUE, label='B1 clinical'),
+                      Line2D([], [], marker='s', ls='', color=TEAL, mfc='white', label='B2 + size'),
                       Line2D([], [], marker='D', ls='', color=RED, label='Final pipeline')],
-             loc='upper right', ncol=1, handletextpad=0.1, borderaxespad=0.0, labelspacing=0.2)
+             loc='upper right', ncol=1, handletextpad=0.1, borderaxespad=0.0, labelspacing=0.15)
     label(c, 'c', x=-0.66)
     save(fig, out, 'Fig3_discrimination')
 
@@ -173,33 +175,38 @@ def fig4(root, out):
     ax.set_xticks([-0.04, -0.02, 0, 0.02], ['\u22120.04', '\u22120.02', '0', '0.02'])
     for y in (len(rows) - 4.5, len(rows) - 8.5):
         ax.axhline(y, color=GRID, lw=0.6)
-    save(fig, out, 'Fig4_ablations')
+    save(fig, out, 'FigS2_ablations')
 
 
 def fig5(root, out):
     pred = pd.read_csv(root / 'primary_test' / 'predictions.csv')
     curve = pd.read_csv(root / 'secondary' / 'decision_curve.csv')
-    fig, (a, b) = plt.subplots(1, 2, figsize=(FULL, 56 * MM))
-    fig.subplots_adjust(left=0.08, right=0.98, bottom=0.17, top=0.95, wspace=0.32)
+    fig, (a, b) = plt.subplots(1, 2, figsize=(COLUMN, 54 * MM))  # one column: the panels share a legend on top
+    fig.subplots_adjust(left=0.17, right=0.955, bottom=0.21, top=0.80, wspace=0.55)
     a.plot([0, 0.8], [0, 0.8], color=INK2, lw=0.6, ls=(0, (3, 2)))
-    for column, colour, marker, name in (('p_b1', GREYBLUE, 'o', 'B1 clinical'), ('p', RED, 'D', 'Final pipeline')):
+    handles = []
+    for column, colour, marker, name in (('p', RED, 'D', 'Final pipeline'), ('p_b1', GREYBLUE, 'o', 'B1 clinical')):
         bins = pd.qcut(pred[column], 10, labels=False, duplicates='drop')
         g = pred.groupby(bins).agg(x=(column, 'mean'), y=('pcr', 'mean'), n=('pcr', 'size'))
         se = np.sqrt(g.y * (1 - g.y) / g.n)
-        a.errorbar(g.x, g.y, yerr=1.96 * se, color=colour, marker=marker, ms=4, lw=1.0, elinewidth=0.6, capsize=0,
-                   label=name)
-    a.set(xlabel='Predicted pCR probability (decile mean)', ylabel='Observed pCR rate', xlim=(0, 0.8), ylim=(0, 0.85))
-    a.legend(loc='upper left'); a.grid(color=GRID, lw=0.4); a.set_axisbelow(True)
-    label(a, 'a', x=-0.1)
+        a.errorbar(g.x, g.y, yerr=1.96 * se, color=colour, marker=marker, ms=3, lw=0.9, elinewidth=0.6, capsize=0)
+        handles.append(plt.Line2D([], [], color=colour, marker=marker, ms=3, lw=1.0, label=name))
+    a.set(xlabel='Predicted pCR', ylabel='Observed pCR rate', xlim=(0, 0.8), ylim=(0, 0.85),
+          xticks=[0, 0.4, 0.8], yticks=[0, 0.4, 0.8])
+    a.grid(color=GRID, lw=0.4); a.set_axisbelow(True)
+    label(a, 'a', x=-0.18, y=1.06)
     b.axhline(0, color=INK2, lw=0.6)
-    for column, colour, ls, name in (('treat_all', CYAN, (0, (3, 2)), 'Treat all'), ('B1', GREYBLUE, '-', 'B1 clinical'),
-                                     ('final', RED, '-', 'Final pipeline')):
-        b.plot(curve.threshold, curve[column], color=colour, ls=ls, lw=1.3, label=name)
-    b.set(xlabel='Threshold probability', ylabel='Net benefit', xlim=(0.1, 0.6), ylim=(-0.06, 0.24))
-    b.legend(loc='upper right'); b.grid(color=GRID, lw=0.4); b.set_axisbelow(True)
-    b.text(0.598, -0.006, 'Treat none', color=INK2, ha='right', va='top')
-    label(b, 'b', x=-0.1)
-    save(fig, out, 'Fig5_calibration')
+    for column, colour, ls in (('treat_all', CYAN, (0, (3, 2))), ('B1', GREYBLUE, '-'), ('final', RED, '-')):
+        b.plot(curve.threshold, curve[column], color=colour, ls=ls, lw=1.2)
+    handles.append(plt.Line2D([], [], color=CYAN, ls=(0, (3, 2)), lw=1.2, label='Treat all'))
+    b.set(xlabel='Threshold probability', ylabel='Net benefit', xlim=(0.1, 0.6), ylim=(-0.06, 0.24),
+          xticks=[0.1, 0.35, 0.6], yticks=[0, 0.1, 0.2])
+    b.grid(color=GRID, lw=0.4); b.set_axisbelow(True)
+    b.text(0.598, -0.006, 'Treat none', color=INK2, ha='right', va='top', fontsize=7)
+    label(b, 'b', x=-0.18, y=1.06)
+    fig.legend(handles=handles, loc='upper center', ncol=3, bbox_to_anchor=(0.55, 1.0), handlelength=1.6,
+               columnspacing=0.9, handletextpad=0.4)
+    save(fig, out, 'Fig4_calibration')
 
 
 def fig6(root, out):
@@ -226,7 +233,7 @@ def fig6(root, out):
     ax.set_xticks([-0.3, -0.2, -0.1, 0, 0.1], ['\u22120.3', '\u22120.2', '\u22120.1', '0', '0.1'])
     ax.axhline(len(rows) - 1.5, color=GRID, lw=0.6)
     ax.axhline(0.5, color=GRID, lw=0.6)
-    save(fig, out, 'Fig6_transfer')
+    save(fig, out, 'FigS3_transfer')
 
 
 def ply(path):
@@ -378,8 +385,8 @@ def fig7_xai(root, out):
             'mean_abs_kinetic_attr': float(np.abs(kin).sum(1).mean()), 'mean_abs_geometric_attr': float(np.abs(geo).sum(1).mean()),
             'share_geometric_attr': float(np.abs(geo).sum() / (np.abs(geo).sum() + np.abs(kin).sum())),
             'e1_weights': weights, 'test_patients': int(len(scores))}
-    (out / 'Fig7_xai.json').write_text(json.dumps(meta, indent=2))
-    save(fig, out, 'Fig7_xai')
+    (out / 'Fig5_xai.json').write_text(json.dumps(meta, indent=2))
+    save(fig, out, 'Fig5_xai')
 
 
 SETTINGS = {'mamamia-expert_remesh07_close2': 'Remesh 0.7 mm', 'mamamia-expert_remesh15_close2': 'Remesh 1.5 mm',
@@ -410,8 +417,8 @@ def figs1(root, out):
     save(fig, out, 'FigS1_icc')
 
 
-FIGS = {'Fig3_discrimination': fig3, 'Fig4_ablations': fig4, 'Fig5_calibration': fig5, 'Fig6_transfer': fig6,
-        'Fig7_xai': fig7_xai, 'FigS1_icc': figs1}
+FIGS = {'Fig3_discrimination': fig3, 'Fig4_calibration': fig5, 'FigS3_transfer': fig6, 'Fig5_xai': fig7_xai,
+        'FigS1_icc': figs1, 'FigS2_ablations': fig4}
 
 
 def main():
