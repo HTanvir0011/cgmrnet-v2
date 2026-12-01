@@ -67,6 +67,16 @@ def repack(data, fix):
     return out.getvalue()
 
 
+def unpacked_copy(f):
+    """True when every member of zip f already sits unpacked next to it, byte for byte (Kaggle run downloads keep
+    both). Kaggle unpacks uploaded archives in place, so such a zip would collide with its own copy and the dataset
+    would never be created."""
+    with zipfile.ZipFile(f) as z:
+        members = [i for i in z.infolist() if not i.is_dir()]
+        return bool(members) and all((f.parent / i.filename).is_file()
+                                     and (f.parent / i.filename).read_bytes() == z.read(i) for i in members)
+
+
 def check(zip_path):
     """Every member name and every text member must be free of real IDs (nested zips included)."""
     def scan(z, where):
@@ -88,12 +98,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--outputs', type=Path, default=Path('C:/BDCL/outputs'))
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--only', nargs='+', default=None, help='rebuild only these zips (names without .zip)')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     fix = Pseudonymiser(mapping(args.outputs))
-    groups = {}
+    groups, skipped = {}, []
     for f in sorted(args.outputs.rglob('*')):
         if not f.is_file() or '.git' in f.parts:
+            continue
+        if f.suffix.lower() == '.zip' and unpacked_copy(f):
+            skipped.append(f.relative_to(args.outputs).as_posix())
             continue
         rel = f.relative_to(args.outputs)
         if rel.parts[0] == 'geometry' and len(rel.parts) > 2:
@@ -103,7 +117,10 @@ def main():
         else:
             name = rel.parts[0]
         groups.setdefault(name, []).append((f, rel))
+    print(f'{len(skipped)} zips left out, their members already unpacked beside them: {", ".join(skipped)}')
     for name, files in groups.items():
+        if args.only and name not in args.only:
+            continue
         target = args.out / f'{name}.zip'
         with zipfile.ZipFile(target, 'w', allowZip64=True) as z:
             for f, rel in files:
