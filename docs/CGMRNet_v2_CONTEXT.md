@@ -1,6 +1,6 @@
 # CGMRNet v2 — project context
 
-Last updated: 2026-12-01. Start here. Authority runs `protocol/PROTOCOL.md` (the study protocol) > `protocol/DECISIONS.md` (why each choice was made) > this file > `protocol/supplemental_context_kaggle_workflow.md`. The shared plan doc for supervisors is [CGMRNet v2 Experiment Plan](https://claude.ai/artifact/9G4PJEdzByLW4FGscVU4gs).
+Last updated: 2026-12-02. Taking the project over? Read `docs/HANDOFF.md` first (current status, locations, rules, open items). Then start here. Authority runs `protocol/PROTOCOL.md` (the study protocol) > `protocol/DECISIONS.md` (why each choice was made) > this file > `protocol/supplemental_context_kaggle_workflow.md`. The shared plan doc for supervisors is [CGMRNet v2 Experiment Plan](https://claude.ai/artifact/9G4PJEdzByLW4FGscVU4gs).
 
 ---
 

@@ -1,6 +1,6 @@
 # CGMRNet v2
 
-Does pretreatment breast DCE-MRI predict pCR beyond receptor subtype and regimen? The study design, endpoints and every decision live in [protocol/PROTOCOL.md](protocol/PROTOCOL.md); why it differs from earlier plans is in [protocol/DECISIONS.md](protocol/DECISIONS.md). New to the project? Start with [docs/CGMRNet_v2_CONTEXT.md](docs/CGMRNet_v2_CONTEXT.md): status, data facts, code map and rules. The study's summary results (no patient-level rows) are in [results/](results/README.md), exported by `reports/export_results.py`.
+Does pretreatment breast DCE-MRI predict pCR beyond receptor subtype and regimen? The study design, endpoints and every decision live in [protocol/PROTOCOL.md](protocol/PROTOCOL.md); why it differs from earlier plans is in [protocol/DECISIONS.md](protocol/DECISIONS.md). New to the project, or taking it over? Start with [docs/HANDOFF.md](docs/HANDOFF.md), then [docs/CGMRNet_v2_CONTEXT.md](docs/CGMRNet_v2_CONTEXT.md): status, data facts, code map and rules. The study's summary results (no patient-level rows) are in [results/](results/README.md), exported by `reports/export_results.py`.
 
 ## Layout
 
