@@ -1,0 +1,35 @@
+{
+  "patients_study": 1427,
+  "n_boot": 2000,
+  "seed": 20261208,
+  "geometries": {
+    "B2": "mamamia-expert_default",
+    "M4": "mamamia-expert_default_close2",
+    "auto": "mamamia-auto_default"
+  },
+  "orig_vs_b2mesh": {
+    "multifocal_patients": 51,
+    "multifocal_change_pct_median": -24.436613237594717,
+    "multifocal_change_pct_min": -73.99153336250994,
+    "beyond_10pct": 65,
+    "beyond_10pct_multifocal": 51,
+    "unifocal_abs_change_pct_max": 26.305316709764348,
+    "mesh_vs_own_mask_abs_pct_max": 6.038479682390574
+  },
+  "synthetic": {
+    "B2 mesh": {
+      "mask_abs_err_pct_max": 3.967603271845299,
+      "mesh_abs_err_pct_median": 0.1574703165690916,
+      "mesh_abs_err_pct_max": 4.897576601587106,
+      "diam_abs_err_mm_median": 0.5896414199775304,
+      "diam_abs_err_mm_max": 1.929051890343512
+    },
+    "M4 mesh (closed)": {
+      "mask_abs_err_pct_max": 3.967603271845299,
+      "mesh_abs_err_pct_median": 0.1574703165690916,
+      "mesh_abs_err_pct_max": 4.897576601587106,
+      "diam_abs_err_mm_median": 0.5896414199775304,
+      "diam_abs_err_mm_max": 1.929051890343512
+    }
+  }
+}

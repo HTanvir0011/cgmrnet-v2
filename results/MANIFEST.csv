@@ -36,6 +36,11 @@ paper/figures/fig3_icc.pdf,yes,,44.6
 paper/figures/fig3_icc.png,yes,,381.5
 paper/figures/fig4_calibration_decision.pdf,yes,,26.5
 paper/figures/fig4_calibration_decision.png,yes,,170.6
+paper/size_agreement/agreement.csv,yes,,38.4
+paper/size_agreement/FigS4_size_agreement.pdf,yes,,250.4
+paper/size_agreement/FigS4_size_agreement.png,yes,,508.9
+paper/size_agreement/summary.json,yes,,1.1
+paper/size_agreement/synthetic.csv,yes,,39.0
 paper/tables/1_cohort.csv,yes,,0.9
 paper/tables/2_models.csv,yes,,1.4
 paper/tables/3_ablations.csv,yes,,3.1

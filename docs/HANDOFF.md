@@ -61,7 +61,7 @@ and the gain does not transfer to unseen trials. The study is finished; the pape
 
 ## 5. The manuscript
 
-- Breast Cancer Research (BMC, Springer Nature, Q1), Springer template `sn-jnl` two-column reading build, **15 full pages** (owner kept 15), plus a 4-page Additional file 1 (Tables S1-S12, Figs S1-S3).
+- Breast Cancer Research (BMC, Springer Nature, Q1), Springer template `sn-jnl` two-column reading build, **15 full pages plus two references on a 16th** (owner kept 15 on 2026-12-01, then kept the 16th page on 2026-12-09 for the size-agreement text), plus a 5-page Additional file 1 (Tables S1-S13, Figs S1-S4; S13 and S4, the 3D size against the original segmentation, are post hoc: `reports/size_agreement.py`, branch `posthoc/size-agreement`).
 - Title: "Tumour size explains the gain of pretreatment DCE-MRI over clinical factors in predicting pathologic complete response within breast cancer subtypes: a pre-specified multi-trial study".
 - Revised 2026-12-01 for the supervisor: findings-led Results, ablation study (Table 4), comparison table of published models (Table 1, numbers from abstracts only), three-lessons Discussion, Conclusions with the real comparison.
 - Rebuild everything: `powershell -File C:\BDCL\paper_BCR\build.ps1` (compiles, tests the zip in empty folders, makes the Word file with `notes/make_docx.py`). Data figures: `cgmrnet_v2/reports/bcr_figures.py --out C:\BDCL\paper_BCR\latex`; evidence: `reports/bcr_evidence.py`; supplement tables: `paper_BCR/notes/make_supp_tables.py` then `build_supplement.py` (never edit `supplement.tex` by hand).
